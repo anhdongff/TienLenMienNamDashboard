@@ -1,11 +1,14 @@
 import {
   AlipayCircleOutlined,
+  FacebookOutlined,
+  GoogleOutlined,
   LockOutlined,
   MobileOutlined,
   TaobaoCircleOutlined,
   UserOutlined,
   WeiboCircleOutlined,
 } from '@ant-design/icons';
+
 import {
   LoginForm,
   ProFormCaptcha,
@@ -66,22 +69,27 @@ const useStyles = createStyles(({ token }) => {
 });
 
 // Component hiển thị các biểu tượng hành động (Alipay, Taobao, Weibo)
+// Component hiển thị các biểu tượng đăng nhập khác (Google, GitHub)
 const ActionIcons = () => {
   const { styles } = useStyles();
 
   return (
     <>
-      <AlipayCircleOutlined
-        key="AlipayCircleOutlined"
+      <GoogleOutlined
+        key="GoogleOutlined"
         className={styles.action}
+        onClick={() => {
+          console.log('Login with Google');
+          // TODO: Thêm luồng OAuth Google ở đây
+        }}
       />
-      <TaobaoCircleOutlined
-        key="TaobaoCircleOutlined"
+      <FacebookOutlined
+        key="FacebookOutlined"
         className={styles.action}
-      />
-      <WeiboCircleOutlined
-        key="WeiboCircleOutlined"
-        className={styles.action}
+        onClick={() => {
+          console.log('Login with Facebook');
+          // TODO: Thêm luồng OAuth Facebook ở đây
+        }}
       />
     </>
   );
@@ -190,7 +198,7 @@ const Login: React.FC = () => {
             maxWidth: '75vw',
           }}
           logo={<img alt="logo" src="/logo.svg" />}
-          title="Ant Design"
+          title="Tiến lên miền miền Nam"
           subTitle={intl.formatMessage({
             id: 'pages.layouts.userLayout.title',
           })}
@@ -207,6 +215,12 @@ const Login: React.FC = () => {
           ]}
           onFinish={async (values) => {
             await handleSubmit(values as API.LoginParams);
+          }}
+          // Thêm đoạn này để đổi chữ nút
+          submitter={{
+            searchConfig: {
+              submitText: 'Đăng nhập',
+            },
           }}
         >
           <Tabs
