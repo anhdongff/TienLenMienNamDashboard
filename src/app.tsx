@@ -16,6 +16,9 @@ import defaultSettings from '../config/defaultSettings';
 import { errorConfig } from './requestErrorConfig';
 import '@ant-design/v5-patch-for-react-19';
 
+/**
+ * Xác định môi trường phát triển
+ */
 const isDev = process.env.NODE_ENV === 'development';
 const isDevOrTest = isDev || process.env.CI;
 const loginPath = '/user/login';
@@ -40,7 +43,7 @@ export async function getInitialState(): Promise<{
     }
     return undefined;
   };
-  // 如果不是登录页面，执行
+  // Nếu không phải trang đăng nhập, thực hiện
   const { location } = history;
   if (
     ![loginPath, '/user/register', '/user/register-result'].includes(
@@ -60,7 +63,7 @@ export async function getInitialState(): Promise<{
   };
 }
 
-// ProLayout 支持的api https://procomponents.ant.design/components/layout
+// ProLayout hỗ trợ các api https://procomponents.ant.design/components/layout
 export const layout: RunTimeLayoutConfig = ({
   initialState,
   setInitialState,
@@ -73,9 +76,9 @@ export const layout: RunTimeLayoutConfig = ({
     avatarProps: {
       src: initialState?.currentUser?.avatar,
       title: <AvatarName />,
-      render: (_, avatarChildren) => (
-        <AvatarDropdown>{avatarChildren}</AvatarDropdown>
-      ),
+      render: (_, avatarChildren) => {
+        return <AvatarDropdown>{avatarChildren}</AvatarDropdown>;
+      },
     },
     waterMarkProps: {
       content: initialState?.currentUser?.name,
@@ -83,7 +86,7 @@ export const layout: RunTimeLayoutConfig = ({
     footerRender: () => <Footer />,
     onPageChange: () => {
       const { location } = history;
-      // 如果没有登录，重定向到 login
+      // Nếu chưa đăng nhập, chuyển hướng đến login
       if (!initialState?.currentUser && location.pathname !== loginPath) {
         history.push(loginPath);
       }
@@ -112,14 +115,14 @@ export const layout: RunTimeLayoutConfig = ({
       ? [
           <Link key="openapi" to="/umi/plugin/openapi" target="_blank">
             <LinkOutlined />
-            <span>OpenAPI 文档</span>
+            <span>Tài liệu OpenAPI</span>
           </Link>,
         ]
       : [],
     menuHeaderRender: undefined,
-    // 自定义 403 页面
+    // Tùy chỉnh trang 403
     // unAccessible: <div>unAccessible</div>,
-    // 增加一个 loading 的状态
+    // Thêm trạng thái loading
     childrenRender: (children) => {
       // if (initialState?.loading) return <PageLoading />;
       return (
@@ -146,8 +149,8 @@ export const layout: RunTimeLayoutConfig = ({
 };
 
 /**
- * @name request 配置，可以配置错误处理
- * 它基于 axios 和 ahooks 的 useRequest 提供了一套统一的网络请求和错误处理方案。
+ * @name Cấu hình request, có thể cấu hình xử lý lỗi
+ * Nó dựa trên axios và useRequest của ahooks cung cấp một bộ giải pháp yêu cầu mạng và xử lý lỗi thống nhất.
  * @doc https://umijs.org/docs/max/request#配置
  */
 export const request: RequestConfig = {

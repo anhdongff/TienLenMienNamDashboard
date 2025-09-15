@@ -1,9 +1,9 @@
 /**
- * 这个文件作为组件的目录
- * 目的是统一管理对外输出的组件，方便分类
+ * Tệp này là thư mục của các thành phần
+ * Mục đích là quản lý thống nhất các thành phần xuất ra ngoài, tiện cho việc phân loại
  */
 /**
- * 布局组件
+ * Thành phần bố cục
  */
 import Footer from './Footer';
 import { Question, SelectLang } from './RightContent';

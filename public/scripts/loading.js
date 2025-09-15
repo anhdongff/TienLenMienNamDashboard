@@ -1,6 +1,6 @@
 /**
- * loading 占位
- * 解决首次加载时白屏的问题
+ * Màn hình chờ (loading)
+ * Giải quyết vấn đề màn hình trắng khi tải lần đầu
  */
 (function () {
   const _root = document.querySelector('#root');
@@ -191,10 +191,10 @@
           </div>
         </div>
         <div class="loading-title">
-          正在加载资源
+          Đang tải tài nguyên
         </div>
         <div class="loading-sub-title">
-          初次加载资源可能需要较多时间 请耐心等待
+          Lần đầu tải tài nguyên có thể mất nhiều thời gian, vui lòng kiên nhẫn chờ
         </div>
       </div>
     `;

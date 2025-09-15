@@ -1,8 +1,14 @@
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import { SelectLang as UmiSelectLang } from '@umijs/max';
 
+/**
+ * Kiểu chủ đề cho thanh bên
+ */
 export type SiderTheme = 'light' | 'dark';
 
+/**
+ * Thành phần chọn ngôn ngữ
+ */
 export const SelectLang: React.FC = () => {
   return (
     <UmiSelectLang
@@ -13,6 +19,9 @@ export const SelectLang: React.FC = () => {
   );
 };
 
+/**
+ * Thành phần hiển thị biểu tượng câu hỏi (trợ giúp)
+ */
 export const Question: React.FC = () => {
   return (
     <a

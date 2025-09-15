@@ -2,13 +2,16 @@ import { GithubOutlined } from '@ant-design/icons';
 import { DefaultFooter } from '@ant-design/pro-components';
 import React from 'react';
 
+/**
+ * Thành phần Footer
+ */
 const Footer: React.FC = () => {
   return (
     <DefaultFooter
       style={{
         background: 'none',
       }}
-      copyright="Powered by Ant Desgin"
+      copyright="Được cung cấp bởi Ant Design"
       links={[
         {
           key: 'Ant Design Pro',

@@ -24,9 +24,8 @@ const TableList: React.FC = () => {
   const [selectedRowsState, setSelectedRows] = useState<API.RuleListItem[]>([]);
 
   /**
-   * @en-US International configuration
-   * @zh-CN 国际化配置
-   * */
+   * Cấu hình quốc tế hóa
+   */
   const intl = useIntl();
 
   const [messageApi, contextHolder] = message.useMessage();
@@ -37,10 +36,10 @@ const TableList: React.FC = () => {
       setSelectedRows([]);
       actionRef.current?.reloadAndRest?.();
 
-      messageApi.success('Deleted successfully and will refresh soon');
+      messageApi.success('Xóa thành công và sẽ làm mới ngay');
     },
     onError: () => {
-      messageApi.error('Delete failed, please try again');
+      messageApi.error('Xóa thất bại, vui lòng thử lại');
     },
   });
 
@@ -49,7 +48,7 @@ const TableList: React.FC = () => {
       title: (
         <FormattedMessage
           id="pages.searchTable.updateForm.ruleName.nameLabel"
-          defaultMessage="Rule name"
+          defaultMessage="Tên quy tắc"
         />
       ),
       dataIndex: 'name',
@@ -70,7 +69,7 @@ const TableList: React.FC = () => {
       title: (
         <FormattedMessage
           id="pages.searchTable.titleDesc"
-          defaultMessage="Description"
+          defaultMessage="Mô tả"
         />
       ),
       dataIndex: 'desc',
@@ -80,7 +79,7 @@ const TableList: React.FC = () => {
       title: (
         <FormattedMessage
           id="pages.searchTable.titleCallNo"
-          defaultMessage="Number of service calls"
+          defaultMessage="Số lần gọi dịch vụ"
         />
       ),
       dataIndex: 'callNo',
@@ -89,14 +88,14 @@ const TableList: React.FC = () => {
       renderText: (val: string) =>
         `${val}${intl.formatMessage({
           id: 'pages.searchTable.tenThousand',
-          defaultMessage: ' 万 ',
+          defaultMessage: ' vạn ',
         })}`,
     },
     {
       title: (
         <FormattedMessage
           id="pages.searchTable.titleStatus"
-          defaultMessage="Status"
+          defaultMessage="Trạng thái"
         />
       ),
       dataIndex: 'status',
@@ -106,7 +105,7 @@ const TableList: React.FC = () => {
           text: (
             <FormattedMessage
               id="pages.searchTable.nameStatus.default"
-              defaultMessage="Shut down"
+              defaultMessage="Tắt"
             />
           ),
           status: 'Default',
@@ -115,7 +114,7 @@ const TableList: React.FC = () => {
           text: (
             <FormattedMessage
               id="pages.searchTable.nameStatus.running"
-              defaultMessage="Running"
+              defaultMessage="Đang chạy"
             />
           ),
           status: 'Processing',
@@ -124,7 +123,7 @@ const TableList: React.FC = () => {
           text: (
             <FormattedMessage
               id="pages.searchTable.nameStatus.online"
-              defaultMessage="Online"
+              defaultMessage="Trực tuyến"
             />
           ),
           status: 'Success',
@@ -133,7 +132,7 @@ const TableList: React.FC = () => {
           text: (
             <FormattedMessage
               id="pages.searchTable.nameStatus.abnormal"
-              defaultMessage="Abnormal"
+              defaultMessage="Bất thường"
             />
           ),
           status: 'Error',
@@ -144,7 +143,7 @@ const TableList: React.FC = () => {
       title: (
         <FormattedMessage
           id="pages.searchTable.titleUpdatedAt"
-          defaultMessage="Last scheduled time"
+          defaultMessage="Thời gian lập lịch lần cuối"
         />
       ),
       sorter: true,
@@ -161,7 +160,7 @@ const TableList: React.FC = () => {
               {...rest}
               placeholder={intl.formatMessage({
                 id: 'pages.searchTable.exception',
-                defaultMessage: 'Please enter the reason for the exception!',
+                defaultMessage: 'Vui lòng nhập lý do bất thường!',
               })}
             />
           );
@@ -173,7 +172,7 @@ const TableList: React.FC = () => {
       title: (
         <FormattedMessage
           id="pages.searchTable.titleOption"
-          defaultMessage="Operating"
+          defaultMessage="Thao tác"
         />
       ),
       dataIndex: 'option',
@@ -184,7 +183,7 @@ const TableList: React.FC = () => {
             <a>
               <FormattedMessage
                 id="pages.searchTable.config"
-                defaultMessage="Configuration"
+                defaultMessage="Cấu hình"
               />
             </a>
           }
@@ -195,7 +194,7 @@ const TableList: React.FC = () => {
         <a key="subscribeAlert" href="https://procomponents.ant.design/">
           <FormattedMessage
             id="pages.searchTable.subscribeAlert"
-            defaultMessage="Subscribe to alerts"
+            defaultMessage="Đăng ký cảnh báo"
           />
         </a>,
       ],
@@ -203,15 +202,14 @@ const TableList: React.FC = () => {
   ];
 
   /**
-   *  Delete node
-   * @zh-CN 删除节点
+   * Xóa node
    *
    * @param selectedRows
    */
   const handleRemove = useCallback(
     async (selectedRows: API.RuleListItem[]) => {
       if (!selectedRows?.length) {
-        messageApi.warning('请选择删除项');
+        messageApi.warning('Vui lòng chọn mục để xóa');
 
         return;
       }
@@ -231,7 +229,7 @@ const TableList: React.FC = () => {
       <ProTable<API.RuleListItem, API.PageParams>
         headerTitle={intl.formatMessage({
           id: 'pages.searchTable.title',
-          defaultMessage: 'Enquiry form',
+          defaultMessage: 'Biểu mẫu tra cứu',
         })}
         actionRef={actionRef}
         rowKey="key"
@@ -255,18 +253,18 @@ const TableList: React.FC = () => {
             <div>
               <FormattedMessage
                 id="pages.searchTable.chosen"
-                defaultMessage="Chosen"
+                defaultMessage="Đã chọn"
               />{' '}
               <a style={{ fontWeight: 600 }}>{selectedRowsState.length}</a>{' '}
               <FormattedMessage
                 id="pages.searchTable.item"
-                defaultMessage="项"
+                defaultMessage="mục"
               />
               &nbsp;&nbsp;
               <span>
                 <FormattedMessage
                   id="pages.searchTable.totalServiceCalls"
-                  defaultMessage="Total number of service calls"
+                  defaultMessage="Tổng số lần gọi dịch vụ"
                 />{' '}
                 {selectedRowsState.reduce(
                   (pre, item) => pre + (item.callNo ?? 0),
@@ -274,7 +272,7 @@ const TableList: React.FC = () => {
                 )}{' '}
                 <FormattedMessage
                   id="pages.searchTable.tenThousand"
-                  defaultMessage="万"
+                  defaultMessage="vạn"
                 />
               </span>
             </div>
@@ -288,13 +286,13 @@ const TableList: React.FC = () => {
           >
             <FormattedMessage
               id="pages.searchTable.batchDeletion"
-              defaultMessage="Batch deletion"
+              defaultMessage="Xóa hàng loạt"
             />
           </Button>
           <Button type="primary">
             <FormattedMessage
               id="pages.searchTable.batchApproval"
-              defaultMessage="Batch approval"
+              defaultMessage="Phê duyệt hàng loạt"
             />
           </Button>
         </FooterToolbar>

@@ -1,13 +1,13 @@
 ﻿/**
- * @name umi 的路由配置
- * @description 只支持 path,component,routes,redirect,wrappers,name,icon 的配置
- * @param path  path 只支持两种占位符配置，第一种是动态参数 :id 的形式，第二种是 * 通配符，通配符只能出现路由字符串的最后。
- * @param component 配置 location 和 path 匹配后用于渲染的 React 组件路径。可以是绝对路径，也可以是相对路径，如果是相对路径，会从 src/pages 开始找起。
- * @param routes 配置子路由，通常在需要为多个路径增加 layout 组件时使用。
- * @param redirect 配置路由跳转
- * @param wrappers 配置路由组件的包装组件，通过包装组件可以为当前的路由组件组合进更多的功能。 比如，可以用于路由级别的权限校验
- * @param name 配置路由的标题，默认读取国际化文件 menu.ts 中 menu.xxxx 的值，如配置 name 为 login，则读取 menu.ts 中 menu.login 的取值作为标题
- * @param icon 配置路由的图标，取值参考 https://ant.design/components/icon-cn， 注意去除风格后缀和大小写，如想要配置图标为 <StepBackwardOutlined /> 则取值应为 stepBackward 或 StepBackward，如想要配置图标为 <UserOutlined /> 则取值应为 user 或者 User
+ * @name Cấu hình tuyến đường umi
+ * @description Chỉ hỗ trợ cấu hình path, component, routes, redirect, wrappers, name, icon
+ * @param path  path chỉ hỗ trợ hai loại placeholder, loại đầu là tham số động :id, loại thứ hai là * wildcard, wildcard chỉ có thể xuất hiện ở cuối chuỗi tuyến đường.
+ * @param component Cấu hình đường dẫn thành phần React được render khi location và path khớp. Có thể là đường dẫn tuyệt đối hoặc tương đối, nếu tương đối, sẽ tìm từ src/pages.
+ * @param routes Cấu hình tuyến đường con, thường dùng khi cần thêm thành phần layout cho nhiều đường dẫn.
+ * @param redirect Cấu hình chuyển hướng tuyến đường
+ * @param wrappers Cấu hình thành phần bao bọc thành phần tuyến đường, qua thành phần bao bọc có thể kết hợp thêm chức năng cho thành phần tuyến đường hiện tại. Ví dụ, có thể dùng cho kiểm tra quyền tuyến đường
+ * @param name Cấu hình tiêu đề tuyến đường, mặc định đọc giá trị menu.xxxx trong tệp quốc tế hóa menu.ts, nếu cấu hình name là login, thì đọc giá trị menu.login trong menu.ts làm tiêu đề
+ * @param icon Cấu hình biểu tượng tuyến đường, giá trị tham khảo https://ant.design/components/icon-cn, chú ý loại bỏ hậu tố phong cách và chữ hoa/thường, nếu muốn cấu hình biểu tượng là <StepBackwardOutlined /> thì giá trị nên là stepBackward hoặc StepBackward, nếu muốn cấu hình biểu tượng là <UserOutlined /> thì giá trị nên là user hoặc User
  * @doc https://umijs.org/docs/guides/routes
  */
 export default [

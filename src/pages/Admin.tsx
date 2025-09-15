@@ -4,13 +4,16 @@ import { useIntl } from '@umijs/max';
 import { Alert, Card, Typography } from 'antd';
 import React from 'react';
 
+/**
+ * Thành phần trang quản trị
+ */
 const Admin: React.FC = () => {
   const intl = useIntl();
   return (
     <PageContainer
       content={intl.formatMessage({
         id: 'pages.admin.subPage.title',
-        defaultMessage: 'This page can only be viewed by admin',
+        defaultMessage: 'Trang này chỉ có thể được xem bởi quản trị viên',
       })}
     >
       <Card>
@@ -18,7 +21,7 @@ const Admin: React.FC = () => {
           message={intl.formatMessage({
             id: 'pages.welcome.alertMessage',
             defaultMessage:
-              'Faster and stronger heavy-duty components have been released.',
+              'Các thành phần nặng nhanh hơn và mạnh hơn đã được phát hành.',
           })}
           type="success"
           showIcon
@@ -30,17 +33,17 @@ const Admin: React.FC = () => {
         />
         <Typography.Title level={2} style={{ textAlign: 'center' }}>
           <SmileTwoTone /> Ant Design Pro{' '}
-          <HeartTwoTone twoToneColor="#eb2f96" /> You
+          <HeartTwoTone twoToneColor="#eb2f96" /> Bạn
         </Typography.Title>
       </Card>
       <p style={{ textAlign: 'center', marginTop: 24 }}>
-        Want to add more pages? Please refer to{' '}
+        Muốn thêm nhiều trang hơn? Vui lòng tham khảo{' '}
         <a
           href="https://pro.ant.design/docs/block-cn"
           target="_blank"
           rel="noopener noreferrer"
         >
-          use block
+          sử dụng khối
         </a>
         。
       </p>

@@ -16,11 +16,11 @@
     "/api/currentUser": {
       "get": {
         "tags": ["api"],
-        "description": "获取当前的用户",
+        "description": "Lấy người dùng hiện tại",
         "operationId": "currentUser",
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "Thành công",
             "content": {
               "application/json": {
                 "schema": {
@@ -30,7 +30,7 @@
             }
           },
           "401": {
-            "description": "Error",
+            "description": "Lỗi",
             "content": {
               "application/json": {
                 "schema": {
@@ -45,14 +45,14 @@
     },
     "/api/login/captcha": {
       "post": {
-        "description": "发送验证码",
+        "description": "Gửi mã xác minh",
         "operationId": "getFakeCaptcha",
         "tags": ["login"],
         "parameters": [
           {
             "name": "phone",
             "in": "query",
-            "description": "手机号",
+            "description": "Số điện thoại",
             "schema": {
               "type": "string"
             }
@@ -60,7 +60,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "Thành công",
             "content": {
               "application/json": {
                 "schema": {
@@ -74,12 +74,12 @@
     },
     "/api/login/outLogin": {
       "post": {
-        "description": "登录接口",
+        "description": "Giao diện đăng xuất",
         "operationId": "outLogin",
         "tags": ["login"],
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "Thành công",
             "content": {
               "application/json": {
                 "schema": {
@@ -89,7 +89,7 @@
             }
           },
           "401": {
-            "description": "Error",
+            "description": "Lỗi",
             "content": {
               "application/json": {
                 "schema": {
@@ -105,10 +105,10 @@
     "/api/login/account": {
       "post": {
         "tags": ["login"],
-        "description": "登录接口",
+        "description": "Giao diện đăng nhập",
         "operationId": "login",
         "requestBody": {
-          "description": "登录系统",
+          "description": "Đăng nhập hệ thống",
           "content": {
             "application/json": {
               "schema": {
@@ -120,7 +120,7 @@
         },
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "Thành công",
             "content": {
               "application/json": {
                 "schema": {
@@ -130,7 +130,7 @@
             }
           },
           "401": {
-            "description": "Error",
+            "description": "Lỗi",
             "content": {
               "application/json": {
                 "schema": {
@@ -152,7 +152,7 @@
         "operationId": "getNotices",
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "Thành công",
             "content": {
               "application/json": {
                 "schema": {
@@ -160,127 +160,9 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/rule": {
-      "get": {
-        "tags": ["rule"],
-        "description": "获取规则列表",
-        "operationId": "rule",
-        "parameters": [
-          {
-            "name": "current",
-            "in": "query",
-            "description": "当前的页码",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "in": "query",
-            "description": "页面的容量",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RuleList"
-                }
-              }
-            }
           },
           "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": ["rule"],
-        "description": "新建规则",
-        "operationId": "addRule",
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RuleListItem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": ["rule"],
-        "description": "新建规则",
-        "operationId": "updateRule",
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RuleListItem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": ["rule"],
-        "description": "删除规则",
-        "operationId": "removeRule",
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Error",
+            "description": "Lỗi",
             "content": {
               "application/json": {
                 "schema": {
@@ -293,38 +175,291 @@
       },
       "x-swagger-router-controller": "api"
     },
-    "/swagger": {
-      "x-swagger-pipe": "swagger_raw"
+    "/api/rule": {
+      "get": {
+        "tags": ["api"],
+        "description": "Lấy danh sách quy tắc",
+        "operationId": "rule",
+        "parameters": [
+          {
+            "name": "current",
+            "in": "query",
+            "description": "Số trang hiện tại",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Kích thước trang",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Tên quy tắc",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "desc",
+            "in": "query",
+            "description": "Mô tả quy tắc",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "Khóa quy tắc",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Trạng thái quy tắc",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "createdAt",
+            "in": "query",
+            "description": "Ngày tạo",
+            "schema": {
+              "type": "string",
+              "format": "datetime"
+            }
+          },
+          {
+            "name": "updatedAt",
+            "in": "query",
+            "description": "Ngày cập nhật",
+            "schema": {
+              "type": "string",
+              "format": "datetime"
+            }
+          },
+          {
+            "name": "progress",
+            "in": "query",
+            "description": "Tiến độ",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lỗi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["api"],
+        "description": "Cập nhật quy tắc",
+        "operationId": "updateRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleListItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleListItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lỗi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-codegen-request-body-name": "body"
+      },
+      "post": {
+        "tags": ["api"],
+        "description": "Thêm quy tắc",
+        "operationId": "addRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleListItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleListItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lỗi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-codegen-request-body-name": "body"
+      },
+      "delete": {
+        "tags": ["api"],
+        "description": "Xóa quy tắc",
+        "operationId": "removeRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lỗi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "x-codegen-request-body-name": "body"
+      },
+      "x-swagger-router-controller": "api"
     }
   },
   "components": {
     "schemas": {
+      "LoginResult": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Trạng thái đăng nhập"
+          },
+          "type": {
+            "type": "string",
+            "description": "Loại đăng nhập"
+          },
+          "currentAuthority": {
+            "type": "string",
+            "description": "Quyền hiện tại"
+          }
+        }
+      },
       "CurrentUser": {
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Tên người dùng"
           },
           "avatar": {
-            "type": "string"
+            "type": "string",
+            "description": "Ảnh đại diện"
           },
           "userid": {
-            "type": "string"
+            "type": "string",
+            "description": "ID người dùng"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "description": "Email"
           },
           "signature": {
-            "type": "string"
+            "type": "string",
+            "description": "Chữ ký"
           },
           "title": {
-            "type": "string"
+            "type": "string",
+            "description": "Tiêu đề"
           },
           "group": {
-            "type": "string"
+            "type": "string",
+            "description": "Nhóm"
           },
           "tags": {
             "type": "array",
+            "description": "Thẻ",
             "items": {
               "type": "object",
               "properties": {
@@ -339,20 +474,25 @@
           },
           "notifyCount": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "description": "Số lượng thông báo"
           },
           "unreadCount": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "description": "Số lượng chưa đọc"
           },
           "country": {
-            "type": "string"
+            "type": "string",
+            "description": "Quốc gia"
           },
           "access": {
-            "type": "string"
+            "type": "string",
+            "description": "Quyền truy cập"
           },
           "geographic": {
             "type": "object",
+            "description": "Vị trí địa lý",
             "properties": {
               "province": {
                 "type": "object",
@@ -379,35 +519,12 @@
             }
           },
           "address": {
-            "type": "string"
+            "type": "string",
+            "description": "Địa chỉ"
           },
           "phone": {
-            "type": "string"
-          }
-        }
-      },
-      "LoginResult": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "currentAuthority": {
-            "type": "string"
-          }
-        }
-      },
-      "PageParams": {
-        "type": "object",
-        "properties": {
-          "current": {
-            "type": "number"
-          },
-          "pageSize": {
-            "type": "number"
+            "type": "string",
+            "description": "Số điện thoại"
           }
         }
       },
@@ -469,7 +586,7 @@
           },
           "total": {
             "type": "integer",
-            "description": "列表的内容总数",
+            "description": "Tổng số nội dung danh sách",
             "format": "int32"
           },
           "success": {
@@ -512,15 +629,15 @@
         "properties": {
           "errorCode": {
             "type": "string",
-            "description": "业务约定的错误码"
+            "description": "Mã lỗi theo thỏa thuận kinh doanh"
           },
           "errorMessage": {
             "type": "string",
-            "description": "业务上的错误信息"
+            "description": "Thông tin lỗi kinh doanh"
           },
           "success": {
             "type": "boolean",
-            "description": "业务上的请求是否成功"
+            "description": "Yêu cầu kinh doanh có thành công không"
           }
         }
       },
@@ -535,7 +652,7 @@
           },
           "total": {
             "type": "integer",
-            "description": "列表的内容总数",
+            "description": "Tổng số nội dung danh sách",
             "format": "int32"
           },
           "success": {
@@ -545,7 +662,7 @@
       },
       "NoticeIconItemType": {
         "title": "NoticeIconItemType",
-        "description": "已读未读列表的枚举",
+        "description": "Enum cho danh sách đã đọc/chưa đọc",
         "type": "string",
         "properties": {},
         "enum": ["notification", "message", "event"]

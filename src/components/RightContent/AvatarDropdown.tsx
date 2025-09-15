@@ -12,17 +12,26 @@ import { flushSync } from 'react-dom';
 import { outLogin } from '@/services/ant-design-pro/api';
 import HeaderDropdown from '../HeaderDropdown';
 
+/**
+ * Kiểu props cho thành phần AvatarDropdown
+ */
 export type GlobalHeaderRightProps = {
   menu?: boolean;
   children?: React.ReactNode;
 };
 
+/**
+ * Thành phần hiển thị tên người dùng từ trạng thái ban đầu
+ */
 export const AvatarName = () => {
   const { initialState } = useModel('@@initialState');
   const { currentUser } = initialState || {};
   return <span className="anticon">{currentUser?.name}</span>;
 };
 
+/**
+ * Định nghĩa kiểu cho hành động
+ */
 const useStyles = createStyles(({ token }) => {
   return {
     action: {
@@ -41,12 +50,17 @@ const useStyles = createStyles(({ token }) => {
   };
 });
 
+/**
+ * Thành phần AvatarDropdown
+ * @param menu Có hiển thị menu không
+ * @param children Thành phần con
+ */
 export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
   menu,
   children,
 }) => {
   /**
-   * 退出登录，并且将当前的 url 保存
+   * Đăng xuất và lưu URL hiện tại
    */
   const loginOut = async () => {
     await outLogin();
@@ -55,9 +69,9 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
     const searchParams = new URLSearchParams({
       redirect: pathname + search,
     });
-    /** 此方法会跳转到 redirect 参数所在的位置 */
+    /** Phương thức này sẽ chuyển hướng đến vị trí của tham số redirect */
     const redirect = urlParams.get('redirect');
-    // Note: There may be security issues, please note
+    // Lưu ý: Có thể có vấn đề bảo mật, vui lòng lưu ý
     if (window.location.pathname !== '/user/login' && !redirect) {
       history.replace({
         pathname: '/user/login',
@@ -109,12 +123,12 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
           {
             key: 'center',
             icon: <UserOutlined />,
-            label: '个人中心',
+            label: 'Trung tâm cá nhân',
           },
           {
             key: 'settings',
             icon: <SettingOutlined />,
-            label: '个人设置',
+            label: 'Cài đặt cá nhân',
           },
           {
             type: 'divider' as const,
@@ -124,7 +138,7 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
     {
       key: 'logout',
       icon: <LogoutOutlined />,
-      label: '退出登录',
+      label: 'Đăng xuất',
     },
   ];
 

@@ -28,6 +28,7 @@ import { login } from '@/services/ant-design-pro/api';
 import { getFakeCaptcha } from '@/services/ant-design-pro/login';
 import Settings from '../../../../config/defaultSettings';
 
+// Tạo các kiểu dáng CSS sử dụng antd-style
 const useStyles = createStyles(({ token }) => {
   return {
     action: {
@@ -64,6 +65,7 @@ const useStyles = createStyles(({ token }) => {
   };
 });
 
+// Component hiển thị các biểu tượng hành động (Alipay, Taobao, Weibo)
 const ActionIcons = () => {
   const { styles } = useStyles();
 
@@ -85,6 +87,7 @@ const ActionIcons = () => {
   );
 };
 
+// Component hiển thị bộ chọn ngôn ngữ
 const Lang = () => {
   const { styles } = useStyles();
 
@@ -95,6 +98,7 @@ const Lang = () => {
   );
 };
 
+// Component hiển thị thông báo lỗi đăng nhập
 const LoginMessage: React.FC<{
   content: string;
 }> = ({ content }) => {
@@ -110,6 +114,7 @@ const LoginMessage: React.FC<{
   );
 };
 
+// Component chính cho trang đăng nhập
 const Login: React.FC = () => {
   const [userLoginState, setUserLoginState] = useState<API.LoginResult>({});
   const [type, setType] = useState<string>('account');
@@ -118,6 +123,7 @@ const Login: React.FC = () => {
   const { message } = App.useApp();
   const intl = useIntl();
 
+  // Hàm lấy thông tin người dùng sau khi đăng nhập thành công
   const fetchUserInfo = async () => {
     const userInfo = await initialState?.fetchUserInfo?.();
     if (userInfo) {
@@ -130,14 +136,15 @@ const Login: React.FC = () => {
     }
   };
 
+  // Hàm xử lý gửi biểu mẫu đăng nhập
   const handleSubmit = async (values: API.LoginParams) => {
     try {
-      // 登录
+      // Thực hiện đăng nhập
       const msg = await login({ ...values, type });
       if (msg.status === 'ok') {
         const defaultLoginSuccessMessage = intl.formatMessage({
           id: 'pages.login.success',
-          defaultMessage: '登录成功！',
+          defaultMessage: 'Đăng nhập thành công！',
         });
         message.success(defaultLoginSuccessMessage);
         await fetchUserInfo();
@@ -146,12 +153,12 @@ const Login: React.FC = () => {
         return;
       }
       console.log(msg);
-      // 如果失败去设置用户错误信息
+      // Nếu thất bại, cập nhật trạng thái lỗi
       setUserLoginState(msg);
     } catch (error) {
       const defaultLoginFailureMessage = intl.formatMessage({
         id: 'pages.login.failure',
-        defaultMessage: '登录失败，请重试！',
+        defaultMessage: 'Đăng nhập thất bại, vui lòng thử lại！',
       });
       console.log(error);
       message.error(defaultLoginFailureMessage);
@@ -165,7 +172,7 @@ const Login: React.FC = () => {
         <title>
           {intl.formatMessage({
             id: 'menu.login',
-            defaultMessage: '登录页',
+            defaultMessage: 'Trang đăng nhập',
           })}
           {Settings.title && ` - ${Settings.title}`}
         </title>
@@ -194,7 +201,7 @@ const Login: React.FC = () => {
             <FormattedMessage
               key="loginWith"
               id="pages.login.loginWith"
-              defaultMessage="其他登录方式"
+              defaultMessage="Các phương thức đăng nhập khác"
             />,
             <ActionIcons key="icons" />,
           ]}
@@ -211,14 +218,14 @@ const Login: React.FC = () => {
                 key: 'account',
                 label: intl.formatMessage({
                   id: 'pages.login.accountLogin.tab',
-                  defaultMessage: '账户密码登录',
+                  defaultMessage: 'Đăng nhập bằng tài khoản và mật khẩu',
                 }),
               },
               {
                 key: 'mobile',
                 label: intl.formatMessage({
                   id: 'pages.login.phoneLogin.tab',
-                  defaultMessage: '手机号登录',
+                  defaultMessage: 'Đăng nhập bằng số điện thoại',
                 }),
               },
             ]}
@@ -228,7 +235,8 @@ const Login: React.FC = () => {
             <LoginMessage
               content={intl.formatMessage({
                 id: 'pages.login.accountLogin.errorMessage',
-                defaultMessage: '账户或密码错误(admin/ant.design)',
+                defaultMessage:
+                  'Tài khoản hoặc mật khẩu sai (admin/ant.design)',
               })}
             />
           )}
@@ -242,7 +250,7 @@ const Login: React.FC = () => {
                 }}
                 placeholder={intl.formatMessage({
                   id: 'pages.login.username.placeholder',
-                  defaultMessage: '用户名: admin or user',
+                  defaultMessage: 'Tên người dùng: admin hoặc user',
                 })}
                 rules={[
                   {
@@ -250,7 +258,7 @@ const Login: React.FC = () => {
                     message: (
                       <FormattedMessage
                         id="pages.login.username.required"
-                        defaultMessage="请输入用户名!"
+                        defaultMessage="Vui lòng nhập tên người dùng!"
                       />
                     ),
                   },
@@ -264,7 +272,7 @@ const Login: React.FC = () => {
                 }}
                 placeholder={intl.formatMessage({
                   id: 'pages.login.password.placeholder',
-                  defaultMessage: '密码: ant.design',
+                  defaultMessage: 'Mật khẩu: ant.design',
                 })}
                 rules={[
                   {
@@ -272,7 +280,7 @@ const Login: React.FC = () => {
                     message: (
                       <FormattedMessage
                         id="pages.login.password.required"
-                        defaultMessage="请输入密码！"
+                        defaultMessage="Vui lòng nhập mật khẩu！"
                       />
                     ),
                   },
@@ -282,7 +290,7 @@ const Login: React.FC = () => {
           )}
 
           {status === 'error' && loginType === 'mobile' && (
-            <LoginMessage content="验证码错误" />
+            <LoginMessage content="Mã xác nhận sai" />
           )}
           {type === 'mobile' && (
             <>
@@ -294,7 +302,7 @@ const Login: React.FC = () => {
                 name="mobile"
                 placeholder={intl.formatMessage({
                   id: 'pages.login.phoneNumber.placeholder',
-                  defaultMessage: '手机号',
+                  defaultMessage: 'Số điện thoại',
                 })}
                 rules={[
                   {
@@ -302,7 +310,7 @@ const Login: React.FC = () => {
                     message: (
                       <FormattedMessage
                         id="pages.login.phoneNumber.required"
-                        defaultMessage="请输入手机号！"
+                        defaultMessage="Vui lòng nhập số điện thoại！"
                       />
                     ),
                   },
@@ -311,7 +319,7 @@ const Login: React.FC = () => {
                     message: (
                       <FormattedMessage
                         id="pages.login.phoneNumber.invalid"
-                        defaultMessage="手机号格式错误！"
+                        defaultMessage="Định dạng số điện thoại sai！"
                       />
                     ),
                   },
@@ -327,18 +335,18 @@ const Login: React.FC = () => {
                 }}
                 placeholder={intl.formatMessage({
                   id: 'pages.login.captcha.placeholder',
-                  defaultMessage: '请输入验证码',
+                  defaultMessage: 'Vui lòng nhập mã xác nhận',
                 })}
                 captchaTextRender={(timing, count) => {
                   if (timing) {
                     return `${count} ${intl.formatMessage({
                       id: 'pages.getCaptchaSecondText',
-                      defaultMessage: '获取验证码',
+                      defaultMessage: 'Lấy mã xác nhận',
                     })}`;
                   }
                   return intl.formatMessage({
                     id: 'pages.login.phoneLogin.getVerificationCode',
-                    defaultMessage: '获取验证码',
+                    defaultMessage: 'Lấy mã xác nhận',
                   });
                 }}
                 name="captcha"
@@ -348,7 +356,7 @@ const Login: React.FC = () => {
                     message: (
                       <FormattedMessage
                         id="pages.login.captcha.required"
-                        defaultMessage="请输入验证码！"
+                        defaultMessage="Vui lòng nhập mã xác nhận！"
                       />
                     ),
                   },
@@ -360,7 +368,9 @@ const Login: React.FC = () => {
                   if (!result) {
                     return;
                   }
-                  message.success('获取验证码成功！验证码为：1234');
+                  message.success(
+                    'Lấy mã xác nhận thành công！Mã xác nhận là：1234',
+                  );
                 }}
               />
             </>
@@ -373,7 +383,7 @@ const Login: React.FC = () => {
             <ProFormCheckbox noStyle name="autoLogin">
               <FormattedMessage
                 id="pages.login.rememberMe"
-                defaultMessage="自动登录"
+                defaultMessage="Đăng nhập tự động"
               />
             </ProFormCheckbox>
             <a
@@ -383,7 +393,7 @@ const Login: React.FC = () => {
             >
               <FormattedMessage
                 id="pages.login.forgotPassword"
-                defaultMessage="忘记密码"
+                defaultMessage="Quên mật khẩu"
               />
             </a>
           </div>

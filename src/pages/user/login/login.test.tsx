@@ -4,6 +4,10 @@ import { TestBrowser } from '@@/testBrowser';
 import { fireEvent, render } from '@testing-library/react';
 import React, { act } from 'react';
 
+/**
+ * Chờ một khoảng thời gian
+ * @param time Thời gian chờ (mặc định 100ms)
+ */
 const waitTime = (time: number = 100) => {
   return new Promise((resolve) => {
     setTimeout(() => {
@@ -16,7 +20,10 @@ let server: {
   close: () => void;
 };
 
-describe('Login Page', () => {
+/**
+ * Kiểm tra trang đăng nhập
+ */
+describe('Trang Đăng Nhập', () => {
   beforeAll(async () => {
     server = await startMock({
       port: 8000,
@@ -28,7 +35,7 @@ describe('Login Page', () => {
     server?.close();
   });
 
-  it('should show login form', async () => {
+  it('nên hiển thị biểu mẫu đăng nhập', async () => {
     const historyRef = React.createRef<any>();
     const rootContainer = render(
       <TestBrowser
@@ -49,7 +56,7 @@ describe('Login Page', () => {
       rootContainer.baseElement?.querySelector('.ant-pro-form-login-desc')
         ?.textContent,
     ).toBe(
-      'Ant Design is the most influential web design specification in Xihu district',
+      'Ant Design là đặc tả thiết kế web có ảnh hưởng nhất tại khu vực Tây Hồ',
     );
 
     expect(rootContainer.asFragment()).toMatchSnapshot();
@@ -57,7 +64,7 @@ describe('Login Page', () => {
     rootContainer.unmount();
   });
 
-  it('should login success', async () => {
+  it('nên đăng nhập thành công', async () => {
     const historyRef = React.createRef<any>();
     const rootContainer = render(
       <TestBrowser
@@ -71,7 +78,7 @@ describe('Login Page', () => {
     await rootContainer.findAllByText('Ant Design');
 
     const userNameInput = await rootContainer.findByPlaceholderText(
-      'Username: admin or user',
+      'Tên người dùng: admin hoặc user',
     );
 
     act(() => {
@@ -79,16 +86,16 @@ describe('Login Page', () => {
     });
 
     const passwordInput = await rootContainer.findByPlaceholderText(
-      'Password: ant.design',
+      'Mật khẩu: ant.design',
     );
 
     act(() => {
       fireEvent.change(passwordInput, { target: { value: 'ant.design' } });
     });
 
-    await (await rootContainer.findByText('Login')).click();
+    await (await rootContainer.findByText('Đăng nhập')).click();
 
-    // 等待接口返回结果
+    // Chờ kết quả từ giao diện
     await waitTime(5000);
 
     await rootContainer.findAllByText('Ant Design Pro');

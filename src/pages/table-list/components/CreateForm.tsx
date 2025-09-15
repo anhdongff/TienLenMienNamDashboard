@@ -19,19 +19,18 @@ const CreateForm: FC<CreateFormProps> = (props) => {
 
   const [messageApi, contextHolder] = message.useMessage();
   /**
-   * @en-US International configuration
-   * @zh-CN 国际化配置
-   * */
+   * Cấu hình quốc tế hóa
+   */
   const intl = useIntl();
 
   const { run, loading } = useRequest(addRule, {
     manual: true,
     onSuccess: () => {
-      messageApi.success('Added successfully');
+      messageApi.success('Thêm thành công');
       reload?.();
     },
     onError: () => {
-      messageApi.error('Adding failed, please try again!');
+      messageApi.error('Thêm thất bại, vui lòng thử lại!');
     },
   });
 
@@ -41,11 +40,14 @@ const CreateForm: FC<CreateFormProps> = (props) => {
       <ModalForm
         title={intl.formatMessage({
           id: 'pages.searchTable.createForm.newRule',
-          defaultMessage: 'New rule',
+          defaultMessage: 'Quy tắc mới',
         })}
         trigger={
           <Button type="primary" icon={<PlusOutlined />}>
-            <FormattedMessage id="pages.searchTable.new" defaultMessage="New" />
+            <FormattedMessage
+              id="pages.searchTable.new"
+              defaultMessage="Thêm mới"
+            />
           </Button>
         }
         width="400px"
@@ -63,15 +65,26 @@ const CreateForm: FC<CreateFormProps> = (props) => {
               message: (
                 <FormattedMessage
                   id="pages.searchTable.ruleName"
-                  defaultMessage="Rule name is required"
+                  defaultMessage="Tên quy tắc là bắt buộc"
                 />
               ),
             },
           ]}
           width="md"
           name="name"
+          label={intl.formatMessage({
+            id: 'pages.searchTable.createForm.ruleName',
+            defaultMessage: 'Tên quy tắc',
+          })}
         />
-        <ProFormTextArea width="md" name="desc" />
+        <ProFormTextArea
+          width="md"
+          name="desc"
+          label={intl.formatMessage({
+            id: 'pages.searchTable.createForm.ruleDesc',
+            defaultMessage: 'Mô tả quy tắc',
+          })}
+        />
       </ModalForm>
     </>
   );

@@ -10,16 +10,16 @@ import routes from './routes';
 const { UMI_ENV = 'dev' } = process.env;
 
 /**
- * @name 使用公共路径
- * @description 部署时的路径，如果部署在非根目录下，需要配置这个变量
+ * @name Sử dụng đường dẫn công khai
+ * @description Đường dẫn khi triển khai, nếu triển khai ở thư mục không phải gốc, cần cấu hình biến này
  * @doc https://umijs.org/docs/api/config#publicpath
  */
 const PUBLIC_PATH: string = '/';
 
 export default defineConfig({
   /**
-   * @name 开启 hash 模式
-   * @description 让 build 之后的产物包含 hash 后缀。通常用于增量发布和避免浏览器加载缓存。
+   * @name Bật chế độ hash
+   * @description Làm cho sản phẩm sau build chứa hậu tố hash. Thường dùng cho phát hành tăng dần và tránh cache trình duyệt.
    * @doc https://umijs.org/docs/api/config#hash
    */
   hash: true,
@@ -27,60 +27,60 @@ export default defineConfig({
   publicPath: PUBLIC_PATH,
 
   /**
-   * @name 兼容性设置
-   * @description 设置 ie11 不一定完美兼容，需要检查自己使用的所有依赖
+   * @name Cài đặt tương thích
+   * @description Cài đặt ie11 không nhất thiết tương thích hoàn hảo, cần kiểm tra tất cả các phụ thuộc được sử dụng
    * @doc https://umijs.org/docs/api/config#targets
    */
   // targets: {
   //   ie: 11,
   // },
   /**
-   * @name 路由的配置，不在路由中引入的文件不会编译
-   * @description 只支持 path，component，routes，redirect，wrappers，title 的配置
+   * @name Cấu hình tuyến đường, các tệp không được đưa vào tuyến đường sẽ không được biên dịch
+   * @description Chỉ hỗ trợ cấu hình path, component, routes, redirect, wrappers, name
    * @doc https://umijs.org/docs/guides/routes
    */
   // umi routes: https://umijs.org/docs/routing
   routes,
   /**
-   * @name 主题的配置
-   * @description 虽然叫主题，但是其实只是 less 的变量设置
-   * @doc antd的主题设置 https://ant.design/docs/react/customize-theme-cn
-   * @doc umi 的 theme 配置 https://umijs.org/docs/api/config#theme
+   * @name Cấu hình chủ đề
+   * @description Mặc dù gọi là chủ đề, nhưng thực tế chỉ là cài đặt biến less
+   * @doc Cài đặt chủ đề antd https://ant.design/docs/react/customize-theme-cn
+   * @doc Cấu hình theme umi https://umijs.org/docs/api/config#theme
    */
   // theme: { '@primary-color': '#1DA57A' }
   /**
-   * @name moment 的国际化配置
-   * @description 如果对国际化没有要求，打开之后能减少js的包大小
+   * @name Cấu hình quốc tế hóa moment
+   * @description Nếu không yêu cầu quốc tế hóa, mở lên có thể giảm kích thước gói js
    * @doc https://umijs.org/docs/api/config#ignoremomentlocale
    */
   ignoreMomentLocale: true,
   /**
-   * @name 代理配置
-   * @description 可以让你的本地服务器代理到你的服务器上，这样你就可以访问服务器的数据了
-   * @see 要注意以下 代理只能在本地开发时使用，build 之后就无法使用了。
-   * @doc 代理介绍 https://umijs.org/docs/guides/proxy
-   * @doc 代理配置 https://umijs.org/docs/api/config#proxy
+   * @name Cấu hình proxy
+   * @description Có thể cho phép máy chủ cục bộ của bạn proxy đến máy chủ của bạn, để bạn có thể truy cập dữ liệu máy chủ
+   * @see Lưu ý rằng proxy chỉ có thể sử dụng trong phát triển cục bộ, không thể sử dụng sau build.
+   * @doc Giới thiệu proxy https://umijs.org/docs/guides/proxy
+   * @doc Cấu hình proxy https://umijs.org/docs/api/config#proxy
    */
   proxy: proxy[UMI_ENV as keyof typeof proxy],
   /**
-   * @name 快速热更新配置
-   * @description 一个不错的热更新组件，更新时可以保留 state
+   * @name Cấu hình hot update nhanh
+   * @description Một thành phần hot update tốt, có thể giữ state khi cập nhật
    */
   fastRefresh: true,
-  //============== 以下都是max的插件配置 ===============
+  //============== Các cấu hình plugin max sau đây ===============
   /**
-   * @name 数据流插件
+   * @name Plugin dữ liệu
    * @@doc https://umijs.org/docs/max/data-flow
    */
   model: {},
   /**
-   * 一个全局的初始数据流，可以用它在插件之间共享数据
-   * @description 可以用来存放一些全局的数据，比如用户信息，或者一些全局的状态，全局初始状态在整个 Umi 项目的最开始创建。
+   * Một dòng dữ liệu ban đầu toàn cục, có thể dùng để chia sẻ dữ liệu giữa các plugin
+   * @description Có thể dùng để lưu trữ một số dữ liệu toàn cục, như thông tin người dùng, hoặc một số trạng thái toàn cục, trạng thái ban đầu toàn cục được tạo ở đầu dự án Umi.
    * @doc https://umijs.org/docs/max/data-flow#%E5%85%A8%E5%B1%80%E5%88%9D%E5%A7%8B%E7%8A%B6%E6%80%81
    */
   initialState: {},
   /**
-   * @name layout 插件
+   * @name Plugin layout
    * @doc https://umijs.org/docs/max/layout-menu
    */
   title: 'Ant Design Pro',
@@ -89,8 +89,8 @@ export default defineConfig({
     ...defaultSettings,
   },
   /**
-   * @name moment2dayjs 插件
-   * @description 将项目中的 moment 替换为 dayjs
+   * @name Plugin moment2dayjs
+   * @description Thay thế moment trong dự án bằng dayjs
    * @doc https://umijs.org/docs/max/moment2dayjs
    */
   moment2dayjs: {
@@ -98,19 +98,19 @@ export default defineConfig({
     plugins: ['duration'],
   },
   /**
-   * @name 国际化插件
+   * @name Plugin quốc tế hóa
    * @doc https://umijs.org/docs/max/i18n
    */
   locale: {
     // default zh-CN
-    default: 'zh-CN',
+    default: 'vn-VN',
     antd: true,
     // default true, when it is true, will use `navigator.language` overwrite default
     baseNavigator: true,
   },
   /**
-   * @name antd 插件
-   * @description 内置了 babel import 插件
+   * @name Plugin antd
+   * @description Đã tích hợp plugin babel import
    * @doc https://umijs.org/docs/max/antd#antd
    */
   antd: {
@@ -125,36 +125,36 @@ export default defineConfig({
     },
   },
   /**
-   * @name 网络请求配置
-   * @description 它基于 axios 和 ahooks 的 useRequest 提供了一套统一的网络请求和错误处理方案。
+   * @name Cấu hình yêu cầu mạng
+   * @description Nó dựa trên axios và useRequest của ahooks cung cấp một bộ giải pháp yêu cầu mạng và xử lý lỗi thống nhất.
    * @doc https://umijs.org/docs/max/request
    */
   request: {},
   /**
-   * @name 权限插件
-   * @description 基于 initialState 的权限插件，必须先打开 initialState
+   * @name Plugin quyền
+   * @description Plugin quyền dựa trên initialState, phải bật initialState trước
    * @doc https://umijs.org/docs/max/access
    */
   access: {},
   /**
-   * @name <head> 中额外的 script
-   * @description 配置 <head> 中额外的 script
+   * @name Các script bổ sung trong <head>
+   * @description Cấu hình các script bổ sung trong <head>
    */
   headScripts: [
-    // 解决首次加载时白屏的问题
+    // Giải quyết vấn đề màn hình trắng khi tải lần đầu
     { src: join(PUBLIC_PATH, 'scripts/loading.js'), async: true },
   ],
-  //================ pro 插件配置 =================
+  //================ Cấu hình plugin pro =================
   presets: ['umi-presets-pro'],
   /**
-   * @name openAPI 插件的配置
-   * @description 基于 openapi 的规范生成serve 和mock，能减少很多样板代码
+   * @name Cấu hình plugin openAPI
+   * @description Tạo serve và mock dựa trên quy định openapi, có thể giảm nhiều mã mẫu
    * @doc https://pro.ant.design/zh-cn/docs/openapi/
    */
   openAPI: [
     {
       requestLibPath: "import { request } from '@umijs/max'",
-      // 或者使用在线的版本
+      // Hoặc sử dụng phiên bản trực tuyến
       // schemaPath: "https://gw.alipayobjects.com/os/antfincdn/M%24jrzTTYJN/oneapi.json"
       schemaPath: join(__dirname, 'oneapi.json'),
       mock: false,
@@ -170,8 +170,8 @@ export default defineConfig({
     include: ['mock/**/*', 'src/pages/**/_mock.ts'],
   },
   /**
-   * @name 是否开启 mako
-   * @description 使用 mako 极速研发
+   * @name Có bật mako không
+   * @description Sử dụng mako cho phát triển nhanh
    * @doc https://umijs.org/docs/api/config#mako
    */
   mako: {},

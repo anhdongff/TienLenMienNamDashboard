@@ -2,7 +2,7 @@
 import type { RequestConfig } from '@umijs/max';
 import { message, notification } from 'antd';
 
-// 错误处理方案： 错误类型
+// Các loại xử lý lỗi: Loại lỗi
 enum ErrorShowType {
   SILENT = 0,
   WARN_MESSAGE = 1,
@@ -10,7 +10,7 @@ enum ErrorShowType {
   NOTIFICATION = 3,
   REDIRECT = 9,
 }
-// 与后端约定的响应数据格式
+// Định dạng dữ liệu phản hồi thỏa thuận với backend
 interface ResponseStructure {
   success: boolean;
   data: any;
@@ -20,14 +20,14 @@ interface ResponseStructure {
 }
 
 /**
- * @name 错误处理
- * pro 自带的错误处理， 可以在这里做自己的改动
+ * @name Xử lý lỗi
+ * Xử lý lỗi tự động của pro, bạn có thể thực hiện thay đổi của riêng mình ở đây
  * @doc https://umijs.org/docs/max/request#配置
  */
 export const errorConfig: RequestConfig = {
-  // 错误处理： umi@3 的错误处理方案。
+  // Xử lý lỗi: Giải pháp xử lý lỗi của umi@3.
   errorConfig: {
-    // 错误抛出
+    // Ném lỗi
     errorThrower: (res) => {
       const { success, data, errorCode, errorMessage, showType } =
         res as unknown as ResponseStructure;
@@ -35,20 +35,20 @@ export const errorConfig: RequestConfig = {
         const error: any = new Error(errorMessage);
         error.name = 'BizError';
         error.info = { errorCode, errorMessage, showType, data };
-        throw error; // 抛出自制的错误
+        throw error; // Ném lỗi tự tạo
       }
     },
-    // 错误接收及处理
+    // Nhận và xử lý lỗi
     errorHandler: (error: any, opts: any) => {
       if (opts?.skipErrorHandler) throw error;
-      // 我们的 errorThrower 抛出的错误。
+      // Lỗi được ném bởi errorThrower của chúng tôi.
       if (error.name === 'BizError') {
         const errorInfo: ResponseStructure | undefined = error.info;
         if (errorInfo) {
           const { errorMessage, errorCode } = errorInfo;
           switch (errorInfo.showType) {
             case ErrorShowType.SILENT:
-              // do nothing
+              // Không làm gì
               break;
             case ErrorShowType.WARN_MESSAGE:
               message.warning(errorMessage);
@@ -63,45 +63,45 @@ export const errorConfig: RequestConfig = {
               });
               break;
             case ErrorShowType.REDIRECT:
-              // TODO: redirect
+              // TODO: Chuyển hướng
               break;
             default:
               message.error(errorMessage);
           }
         }
       } else if (error.response) {
-        // Axios 的错误
-        // 请求成功发出且服务器也响应了状态码，但状态代码超出了 2xx 的范围
-        message.error(`Response status:${error.response.status}`);
+        // Lỗi Axios
+        // Yêu cầu được gửi thành công và máy chủ đã phản hồi mã trạng thái, nhưng mã trạng thái vượt quá phạm vi 2xx
+        message.error(`Trạng thái phản hồi:${error.response.status}`);
       } else if (error.request) {
-        // 请求已经成功发起，但没有收到响应
-        // \`error.request\` 在浏览器中是 XMLHttpRequest 的实例，
-        // 而在node.js中是 http.ClientRequest 的实例
-        message.error('None response! Please retry.');
+        // Yêu cầu đã được gửi thành công, nhưng không nhận được phản hồi
+        // `error.request` là instance của XMLHttpRequest trong trình duyệt,
+        // và trong node.js là instance của http.ClientRequest
+        message.error('Không có phản hồi! Vui lòng thử lại.');
       } else {
-        // 发送请求时出了点问题
-        message.error('Request error, please retry.');
+        // Có vấn đề gì đó khi gửi yêu cầu
+        message.error('Lỗi yêu cầu, vui lòng thử lại.');
       }
     },
   },
 
-  // 请求拦截器
+  // Bộ chặn yêu cầu
   requestInterceptors: [
     (config: RequestOptions) => {
-      // 拦截请求配置，进行个性化处理。
+      // Chặn cấu hình yêu cầu, xử lý cá nhân hóa.
       const url = config?.url?.concat('?token=123');
       return { ...config, url };
     },
   ],
 
-  // 响应拦截器
+  // Bộ chặn phản hồi
   responseInterceptors: [
     (response) => {
-      // 拦截响应数据，进行个性化处理
+      // Chặn dữ liệu phản hồi, xử lý cá nhân hóa
       const { data } = response as unknown as ResponseStructure;
 
       if (data?.success === false) {
-        message.error('请求失败！');
+        message.error('Yêu cầu thất bại!');
       }
       return response;
     },

@@ -4,8 +4,11 @@ import { Card, theme } from 'antd';
 import React from 'react';
 
 /**
- * 每个单独的卡片，为了复用样式抽成了组件
- * @param param0
+ * Mỗi thẻ riêng lẻ, được tách thành thành phần để tái sử dụng kiểu
+ * @param title Tiêu đề của thẻ
+ * @param index Số thứ tự của thẻ
+ * @param desc Mô tả của thẻ
+ * @param href Liên kết đến tài liệu
  * @returns
  */
 const InfoCard: React.FC<{
@@ -76,13 +79,16 @@ const InfoCard: React.FC<{
       >
         {desc}
       </div>
-      <a href={href} target="_blank" rel="noreferrer">
-        了解更多 {'>'}
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        Tìm hiểu thêm →
       </a>
     </div>
   );
 };
 
+/**
+ * Thành phần trang chào mừng
+ */
 const Welcome: React.FC = () => {
   const { token } = theme.useToken();
   const { initialState } = useModel('@@initialState');
@@ -92,13 +98,11 @@ const Welcome: React.FC = () => {
         style={{
           borderRadius: 8,
         }}
-        styles={{
-          body: {
-            backgroundImage:
-              initialState?.settings?.navTheme === 'realDark'
-                ? 'background-image: linear-gradient(75deg, #1A1B1F 0%, #191C1F 100%)'
-                : 'background-image: linear-gradient(75deg, #FBFDFF 0%, #F5F7FF 100%)',
-          },
+        bodyStyle={{
+          backgroundImage:
+            initialState?.settings?.navTheme === 'realDark'
+              ? 'background-image: linear-gradient(75deg, #1A1B1F 0%, #191C1F 100%)'
+              : 'background-image: linear-gradient(75deg, #FAFAFA 0%, #F5F5F5 100%)',
         }}
       >
         <div
@@ -116,7 +120,7 @@ const Welcome: React.FC = () => {
               color: token.colorTextHeading,
             }}
           >
-            欢迎使用 Ant Design Pro
+            Chào mừng sử dụng Ant Design Pro
           </div>
           <p
             style={{
@@ -128,8 +132,12 @@ const Welcome: React.FC = () => {
               width: '65%',
             }}
           >
-            Ant Design Pro 是一个整合了 umi，Ant Design 和 ProComponents
-            的脚手架方案。致力于在设计规范和基础组件的基础上，继续向上构建，提炼出典型模板/业务组件/配套设计资源，进一步提升企业级中后台产品设计研发过程中的『用户』和『设计者』的体验。
+            Ant Design Pro là một giải pháp khung tích hợp umi, Ant Design và
+            ProComponents. Dựa trên các quy tắc thiết kế và thành phần cơ bản,
+            nó tiếp tục xây dựng, tinh chỉnh các mẫu điển hình/thành phần kinh
+            doanh/tài nguyên thiết kế bổ sung, nâng cao hơn nữa trải nghiệm của
+            'người dùng' và 'nhà thiết kế' trong quá trình phát triển sản phẩm
+            trung và hậu kỳ cấp doanh nghiệp.
           </p>
           <div
             style={{
@@ -141,20 +149,20 @@ const Welcome: React.FC = () => {
             <InfoCard
               index={1}
               href="https://umijs.org/docs/introduce/introduce"
-              title="了解 umi"
-              desc="umi 是一个可扩展的企业级前端应用框架,umi 以路由为基础的，同时支持配置式路由和约定式路由，保证路由的功能完备，并以此进行功能扩展。"
+              title="Tìm hiểu về umi"
+              desc="umi là một khung ứng dụng frontend cấp doanh nghiệp có thể mở rộng, dựa trên tuyến đường, hỗ trợ cả tuyến đường cấu hình và tuyến đường quy ước, đảm bảo chức năng tuyến đường đầy đủ và mở rộng chức năng dựa trên điều này."
             />
             <InfoCard
               index={2}
-              title="了解 ant design"
+              title="Tìm hiểu về Ant Design"
               href="https://ant.design"
-              desc="antd 是基于 Ant Design 设计体系的 React UI 组件库，主要用于研发企业级中后台产品。"
+              desc="Ant Design là thư viện thành phần giao diện React dựa trên hệ thống thiết kế Ant Design, chủ yếu được sử dụng để phát triển các sản phẩm trung và hậu kỳ cấp doanh nghiệp."
             />
             <InfoCard
               index={3}
-              title="了解 Pro Components"
+              title="Tìm hiểu về Pro Components"
               href="https://procomponents.ant.design"
-              desc="ProComponents 是一个基于 Ant Design 做了更高抽象的模板组件，以 一个组件就是一个页面为开发理念，为中后台开发带来更好的体验。"
+              desc="ProComponents là các thành phần mẫu được trừu tượng hóa cao dựa trên Ant Design, với ý tưởng phát triển một thành phần là một trang, mang lại trải nghiệm tốt hơn cho phát triển trung và hậu kỳ."
             />
           </div>
         </div>
