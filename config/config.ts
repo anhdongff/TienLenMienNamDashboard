@@ -102,12 +102,12 @@ export default defineConfig({
    * @doc https://umijs.org/docs/max/i18n
    */
   locale: {
-    // default zh-CN
-    default: 'vn-VN',
-    antd: true,
-    // default true, when it is true, will use `navigator.language` overwrite default
-    baseNavigator: true,
+    default: 'vi-VN', // Đặt ngôn ngữ mặc định là tiếng Việt
+    antd: true, // Sử dụng i18n của Ant Design
+    baseNavigator: true, // Sử dụng navigator.language
   },
+  // Đảm bảo thư mục locales được cấu hình
+
   /**
    * @name Plugin antd
    * @description Đã tích hợp plugin babel import

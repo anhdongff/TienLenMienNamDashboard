@@ -1,6 +1,6 @@
 export default {
   'pages.layouts.userLayout.title':
-    'Ant Design là đặc tả thiết kế web có ảnh hưởng nhất tại khu vực Tây Hồ',
+    'Tiến lên miền miền Nam - Game đánh bài đổi thưởng hấp dẫn nhất Việt Nam',
   'pages.login.accountLogin.tab': 'Đăng nhập bằng tài khoản',
   'pages.login.accountLogin.errorMessage':
     'Tên người dùng/mật khẩu không đúng (admin/ant.design)',
@@ -75,4 +75,54 @@ export default {
   'pages.searchTable.tenThousand': 'vạn',
   'pages.searchTable.batchDeletion': 'Xóa hàng loạt',
   'pages.searchTable.batchApproval': 'Phê duyệt hàng loạt',
+
+  // Thanh: manage accounts
+  'pages.manageAccounts.createForm.newRule': 'Quy tắc mới',
+  'pages.manageAccounts.updateForm.ruleConfig': 'Cấu hình quy tắc',
+  'pages.manageAccounts.updateForm.basicConfig': 'Thông tin cơ bản',
+  'pages.manageAccounts.updateForm.ruleName.nameLabel': 'Tên đăng nhập',
+  'pages.manageAccounts.updateForm.ruleName.nameRules':
+    'Vui lòng nhập tên đăng nhập!',
+  'pages.manageAccounts.updateForm.ruleDesc.descLabel': 'Mô tả quy tắc',
+  'pages.manageAccounts.updateForm.ruleDesc.descPlaceholder':
+    'Vui lòng nhập ít nhất năm ký tự',
+  'pages.manageAccounts.updateForm.ruleDesc.descRules':
+    'Vui lòng nhập mô tả quy tắc ít nhất năm ký tự!',
+  'pages.manageAccounts.updateForm.ruleProps.title': 'Cấu hình thuộc tính',
+  'pages.manageAccounts.updateForm.object': 'Đối tượng giám sát',
+  'pages.manageAccounts.updateForm.ruleProps.templateLabel': 'Mẫu quy tắc',
+  'pages.manageAccounts.updateForm.ruleProps.typeLabel': 'Loại quy tắc',
+  'pages.manageAccounts.updateForm.schedulingPeriod.title':
+    'Thiết lập chu kỳ lập lịch',
+  'pages.manageAccounts.updateForm.schedulingPeriod.timeLabel':
+    'Thời gian bắt đầu',
+  'pages.manageAccounts.updateForm.schedulingPeriod.timeRules':
+    'Vui lòng chọn thời gian bắt đầu!',
+  'pages.manageAccounts.ID': 'ID người dùng',
+  'pages.manageAccounts.ruleName': 'Tên đăng nhập là bắt buộc',
+  'pages.manageAccounts.role': 'Vai trò',
+  'pages.manageAccounts.titleStatus': 'Trạng thái',
+  'pages.manageAccounts.nameStatus.default': 'mặc định',
+  'pages.manageAccounts.nameStatus.running': 'Hoạt động',
+  'pages.manageAccounts.nameStatus.online': 'trực tuyến',
+  'pages.manageAccounts.nameStatus.abnormal': 'Tắt hoạt động',
+  'pages.manageAccounts.sdt': 'Số điện thoại',
+  'pages.manageAccounts.exception': 'Vui lòng nhập lý do bất thường!',
+  'pages.manageAccounts.titleOption': 'Tùy chọn',
+  'pages.manageAccounts.config': 'Chỉnh sửa',
+  'pages.manageAccounts.subscribeAlert': 'Đăng ký cảnh báo',
+  'pages.manageAccounts.title': 'Biểu mẫu tra cứu',
+  'pages.manageAccounts.new': 'Thêm mới',
+  'pages.manageAccounts.chosen': 'đã chọn',
+  'pages.manageAccounts.item': 'mục',
+  'pages.manageAccounts.totalServiceCalls': 'Tổng số lần gọi dịch vụ',
+  'pages.manageAccounts.tenThousand': 'vạn',
+  'pages.manageAccounts.batchDeletion': 'Xóa',
+  'pages.manageAccounts.batchApproval': 'Phê duyệt hàng loạt',
+  'pages.manageAccounts.createForm.newaccount': 'Tạo tài khoản mới',
+  'pages.manageAccounts.accountRequired': 'Tên đăng nhập là bắt buộc',
+  'pages.manageAccounts.updateForm.next': 'Tiếp theo',
+  'pages.manageAccounts.updateForm.previous': 'Quay lại',
+  'pages.manageAccounts.updateForm.submit': 'Cập nhật',
+  'pages.manageAccounts.updateForm.cancel': 'Hủy',
 };

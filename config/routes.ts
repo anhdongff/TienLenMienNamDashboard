@@ -60,4 +60,11 @@ export default [
     layout: false,
     path: './*',
   },
+  // Thanh: cấu hình route trang mange-accounts
+  {
+    name: 'Quản lý tài khoản',
+    icon: 'user',
+    path: '/mange-accounts',
+    component: './mange-accounts/index',
+  },
 ];

@@ -46,7 +46,7 @@ describe('Trang Đăng Nhập', () => {
       />,
     );
 
-    await rootContainer.findAllByText('Ant Design');
+    await rootContainer.findAllByText('Tiến lên miền miền Nam');
 
     act(() => {
       historyRef.current?.push('/user/login');
@@ -56,7 +56,7 @@ describe('Trang Đăng Nhập', () => {
       rootContainer.baseElement?.querySelector('.ant-pro-form-login-desc')
         ?.textContent,
     ).toBe(
-      'Ant Design là đặc tả thiết kế web có ảnh hưởng nhất tại khu vực Tây Hồ',
+      'Tiến lên miền miền Nam - Game đánh bài đổi thưởng hấp dẫn nhất Việt Nam',
     );
 
     expect(rootContainer.asFragment()).toMatchSnapshot();
@@ -75,7 +75,7 @@ describe('Trang Đăng Nhập', () => {
       />,
     );
 
-    await rootContainer.findAllByText('Ant Design');
+    await rootContainer.findAllByText('Tiến lên miền miền Nam');
 
     const userNameInput = await rootContainer.findByPlaceholderText(
       'Tên người dùng: admin hoặc user',
@@ -98,7 +98,7 @@ describe('Trang Đăng Nhập', () => {
     // Chờ kết quả từ giao diện
     await waitTime(5000);
 
-    await rootContainer.findAllByText('Ant Design Pro');
+    await rootContainer.findAllByText('Tiến lên miền miền Nam Pro');
 
     expect(rootContainer.asFragment()).toMatchSnapshot();
 
