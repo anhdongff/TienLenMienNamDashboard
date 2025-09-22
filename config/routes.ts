@@ -1,4 +1,8 @@
-﻿/**
+﻿import component from "@/locales/bn-BD/component";
+import route from "mock/route";
+import path from "path";
+
+/**
  * @name Cấu hình tuyến đường umi
  * @description Chỉ hỗ trợ cấu hình path, component, routes, redirect, wrappers, name, icon
  * @param path  path chỉ hỗ trợ hai loại placeholder, loại đầu là tham số động :id, loại thứ hai là * wildcard, wildcard chỉ có thể xuất hiện ở cuối chuỗi tuyến đường.
@@ -28,7 +32,41 @@ export default [
     icon: 'smile',
     component: './Welcome',
   },
+  //Tong quan bao cao
   {
+  path: '/reports',
+  name: 'Tổng quan',
+  icon: 'BarChartOutlined',
+  //component: './Reports',
+  routes: [
+    {
+      path: '/reports',
+      name: 'Báo cáo chung',
+      icon: 'DashboardOutlined',
+      component: './Reports',
+    },
+    {
+      path: '/reports/player',
+      name: 'Báo cáo người dùng',
+      icon: 'UserOutlined',
+      component: './Reports/PlayerReport',
+    },
+    {
+      path: '/reports/revenue',
+      name: 'Doanh thu hàng tháng',
+      icon: 'FundOutlined',
+      component: './Reports/MonthlyRevenue',
+    },
+    {
+      path: '/reports/transactions',
+      name: 'Số giao dịch trong ngày',
+      icon: 'LineChartOutlined',
+      component: './Reports/DailyActiveUsers',
+    },
+    ],
+  },
+
+   {
     path: '/admin',
     name: 'admin',
     icon: 'crown',
@@ -67,4 +105,12 @@ export default [
     path: '/mange-accounts',
     component: './mange-accounts/index',
   },
+  // quan li tai chinh 
+  {
+  path: '/finance',
+  name: 'Quản lý tài chính',
+  icon: 'DollarOutlined',
+  component: './Finance',
+  },
+
 ];
