@@ -98,6 +98,32 @@ export default [
     layout: false,
     path: './*',
   },
+    // Thành: cấu hình route trang content
+  {
+    path: '/Content',
+    name: 'Quản lý nội dung',
+    icon: 'AppstoreOutlined',
+    routes: [
+      {
+        path: '/Content/Event',
+        name: 'Event Sự kiện',
+        component: './Content/Event/index',
+      },
+      {
+        path: '/Content/Giftcode',
+        name: 'Mã quà tặng Giftcode',
+        component: './Content/Giftcode/index',
+      },
+    ],
+  },
+  // Thành: cấu hình route trang support
+  {
+    name: 'Chăm sóc khách hàng',
+    icon: 'CustomerServiceOutlined',
+    path: '/Support',
+    component: './Support/index',
+  },
+
   // Thanh: cấu hình route trang mange-accounts
   {
     name: 'Quản lý tài khoản',
@@ -112,5 +138,6 @@ export default [
   icon: 'DollarOutlined',
   component: './Finance',
   },
+
 
 ];
