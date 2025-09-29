@@ -1,6 +1,7 @@
 ﻿import route from 'mock/route';
 import path from 'path';
 import component from '@/locales/bn-BD/component';
+import { access } from 'fs';
 
 /**
  * @name Cấu hình tuyến đường umi
@@ -98,11 +99,38 @@ export default [
     layout: false,
     path: './*',
   },
+    // Thành: cấu hình route trang content
+  {
+    path: '/Content',
+    name: 'Quản lý nội dung',
+    icon: 'AppstoreOutlined',
+    routes: [
+      {
+        path: '/Content/Event',
+        name: 'Event Sự kiện',
+        component: './Content/Event/index',
+      },
+      {
+        path: '/Content/Giftcode',
+        name: 'Mã quà tặng Giftcode',
+        component: './Content/Giftcode/index',
+      },
+    ],
+  },
+  // Thành: cấu hình route trang support
+  {
+    name: 'Chăm sóc khách hàng',
+    icon: 'CustomerServiceOutlined',
+    path: '/Support',
+    component: './Support/index',
+  },
+
   // Thanh: cấu hình route trang mange-accounts
   {
     name: 'Quản lý tài khoản',
     icon: 'crown',
     path: '/mange-accounts',
+    access: 'canAdmin',
     component: './mange-accounts/index',
   },
   // quan li tai chinh
@@ -113,9 +141,11 @@ export default [
     component: './Finance',
   },
 
+
   {
     name: 'Thông tin cá nhân',
     icon: 'user',
+    access: 'canUser',
     path: '/personal-information',
     component: './personal-information/index',
   },

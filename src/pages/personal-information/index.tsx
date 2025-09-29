@@ -31,7 +31,7 @@ const SettingsPage = () => {
           initialValues={{
             lastName: 'Nguyen',
             firstName: 'Thanh',
-            displayName: 'Thanh',
+            phoneNumber: '0912345678',
             email: 'thptdaian.nguyenngocthanhk1922@gmail.com',
           }}
           onFinish={onPersonalFinish}
@@ -56,13 +56,26 @@ const SettingsPage = () => {
               </Form.Item>
             </Col>
           </Row>
+
+          {/* --- Đã thay Tên Hiển Thị thành Số Điện Thoại --- */}
           <Form.Item
-            label="Tên Hiển Thị"
-            name="displayName"
-            rules={[{ required: true, message: 'Vui lòng nhập tên hiển thị!' }]}
+            label="Số Điện Thoại"
+            name="phoneNumber"
+            rules={[
+              { required: true, message: 'Vui lòng nhập số điện thoại!' },
+              {
+                pattern: /^[0-9]{9,11}$/,
+                message: 'Số điện thoại không hợp lệ!',
+              },
+            ]}
           >
-            <Input style={{ height: '40px', width: '100%' }} />
+            <Input
+              style={{ height: '40px', width: '100%' }}
+              maxLength={11}
+              placeholder="Nhập số điện thoại"
+            />
           </Form.Item>
+
           <Form.Item
             label="Địa Chỉ Email"
             name="email"
@@ -76,6 +89,7 @@ const SettingsPage = () => {
           >
             <Input style={{ height: '40px', width: '100%' }} />
           </Form.Item>
+
           <Button
             type="primary"
             htmlType="submit"
@@ -146,34 +160,6 @@ const SettingsPage = () => {
             }}
           >
             Cập Nhật Mật Khẩu
-          </Button>
-        </Form>
-      ),
-    },
-    {
-      key: 'delete',
-      label: 'Xác Nhận Xóa Tài Khoản',
-      children: (
-        <Form form={deleteForm} layout="vertical" onFinish={onDeleteFinish}>
-          <Form.Item>
-            <p style={{ color: 'red', marginBottom: '16px' }}>
-              Cảnh báo: Hành động này sẽ xóa vĩnh viễn tài khoản của bạn. Vui
-              lòng xác nhận!
-            </p>
-          </Form.Item>
-          <Button
-            type="primary"
-            htmlType="submit"
-            style={{
-              borderRadius: '20px',
-              backgroundColor: '#ff4d4f',
-              marginTop: '16px',
-              width: '200px',
-              height: '36px',
-              fontSize: '14px',
-            }}
-          >
-            Xác Nhận Xóa Tài Khoản
           </Button>
         </Form>
       ),

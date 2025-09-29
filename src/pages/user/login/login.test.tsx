@@ -1,12 +1,16 @@
-﻿// @ts-ignore
-import { startMock } from '@@/requestRecordMock';
-import { TestBrowser } from '@@/testBrowser';
-import { fireEvent, render } from '@testing-library/react';
+﻿import { TestBrowser } from '@@/testBrowser';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import React, { act } from 'react';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+
+// Mock Firebase Auth
+jest.mock('firebase/auth', () => ({
+  signInWithEmailAndPassword: jest.fn(),
+}));
 
 /**
- * Chờ một khoảng thời gian
- * @param time Thời gian chờ (mặc định 100ms)
+ * Wait for a specified time
+ * @param time Time to wait (default 100ms)
  */
 const waitTime = (time: number = 100) => {
   return new Promise((resolve) => {
@@ -16,26 +20,18 @@ const waitTime = (time: number = 100) => {
   });
 };
 
-let server: {
-  close: () => void;
-};
-
 /**
- * Kiểm tra trang đăng nhập
+ * Test login page with Firebase Authentication
  */
-describe('Trang Đăng Nhập', () => {
-  beforeAll(async () => {
-    server = await startMock({
-      port: 8000,
-      scene: 'login',
-    });
+describe('Login Page (Firebase)', () => {
+  const testEmail = 'test@example.com';
+  const testPassword = 'Test@123';
+
+  beforeEach(() => {
+    jest.clearAllMocks();
   });
 
-  afterAll(() => {
-    server?.close();
-  });
-
-  it('nên hiển thị biểu mẫu đăng nhập', async () => {
+  it('should display login form', async () => {
     const historyRef = React.createRef<any>();
     const rootContainer = render(
       <TestBrowser
@@ -46,25 +42,23 @@ describe('Trang Đăng Nhập', () => {
       />,
     );
 
-    await rootContainer.findAllByText('Tiến lên miền miền Nam');
-
-    act(() => {
-      historyRef.current?.push('/user/login');
-    });
+    await rootContainer.findByPlaceholderText('Enter your email');
+    await rootContainer.findByPlaceholderText('Enter your password');
 
     expect(
-      rootContainer.baseElement?.querySelector('.ant-pro-form-login-desc')
+      rootContainer.baseElement?.querySelector('.ant-pro-form-login-title')
         ?.textContent,
-    ).toBe(
-      'Tiến lên miền miền Nam - Game đánh bài đổi thưởng hấp dẫn nhất Việt Nam',
-    );
-
-    expect(rootContainer.asFragment()).toMatchSnapshot();
+    ).toBe('Tiến lên miền miền Nam');
 
     rootContainer.unmount();
   });
 
-  it('nên đăng nhập thành công', async () => {
+  it('should login successfully with Firebase', async () => {
+    // Mock successful Firebase login
+    (signInWithEmailAndPassword as jest.Mock).mockResolvedValueOnce({
+      user: { email: testEmail },
+    });
+
     const historyRef = React.createRef<any>();
     const rootContainer = render(
       <TestBrowser
@@ -75,34 +69,71 @@ describe('Trang Đăng Nhập', () => {
       />,
     );
 
-    await rootContainer.findAllByText('Tiến lên miền miền Nam');
-
-    const userNameInput = await rootContainer.findByPlaceholderText(
-      'Tên người dùng: admin hoặc user',
-    );
-
+    const emailInput = await rootContainer.findByPlaceholderText('Enter your email');
     act(() => {
-      fireEvent.change(userNameInput, { target: { value: 'admin' } });
+      fireEvent.change(emailInput, { target: { value: testEmail } });
     });
 
-    const passwordInput = await rootContainer.findByPlaceholderText(
-      'Mật khẩu: ant.design',
-    );
-
+    const passwordInput = await rootContainer.findByPlaceholderText('Enter your password');
     act(() => {
-      fireEvent.change(passwordInput, { target: { value: 'ant.design' } });
+      fireEvent.change(passwordInput, { target: { value: testPassword } });
     });
 
-    await (await rootContainer.findByText('Đăng nhập')).click();
+    const loginBtn = await rootContainer.findByText('Đăng nhập');
+    act(() => {
+      fireEvent.click(loginBtn);
+    });
 
-    // Chờ kết quả từ giao diện
-    await waitTime(5000);
+    await waitFor(() => {
+      expect(signInWithEmailAndPassword).toHaveBeenCalledWith(
+        expect.anything(),
+        testEmail,
+        testPassword,
+      );
+    });
 
-    await rootContainer.findAllByText('Tiến lên miền miền Nam Pro');
+    // Check for redirect after successful login
+    await waitTime(1000);
+    expect(historyRef.current?.location.pathname).toBe('/');
 
-    expect(rootContainer.asFragment()).toMatchSnapshot();
+    rootContainer.unmount();
+  });
 
-    await waitTime(2000);
+  it('should handle login failure with Firebase', async () => {
+    // Mock failed Firebase login
+    (signInWithEmailAndPassword as jest.Mock).mockRejectedValueOnce({
+      code: 'auth/wrong-password',
+      message: 'Invalid password',
+    });
+
+    const historyRef = React.createRef<any>();
+    const rootContainer = render(
+      <TestBrowser
+        historyRef={historyRef}
+        location={{
+          pathname: '/user/login',
+        }}
+      />,
+    );
+
+    const emailInput = await rootContainer.findByPlaceholderText('Enter your email');
+    act(() => {
+      fireEvent.change(emailInput, { target: { value: testEmail } });
+    });
+
+    const passwordInput = await rootContainer.findByPlaceholderText('Enter your password');
+    act(() => {
+      fireEvent.change(passwordInput, { target: { value: 'wrong-password' } });
+    });
+
+    const loginBtn = await rootContainer.findByText('Đăng nhập');
+    act(() => {
+      fireEvent.click(loginBtn);
+    });
+
+    await waitFor(() => {
+      expect(rootContainer.getByText('Đăng nhập thất bại, vui lòng thử lại！'));
+    });
 
     rootContainer.unmount();
   });

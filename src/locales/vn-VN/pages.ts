@@ -111,7 +111,7 @@ export default {
   'pages.manageAccounts.titleOption': 'Tùy chọn',
   'pages.manageAccounts.config': 'Chỉnh sửa',
   'pages.manageAccounts.subscribeAlert': 'Đăng ký cảnh báo',
-  'pages.manageAccounts.title': 'Biểu mẫu tra cứu',
+  'pages.manageAccounts.title': 'Danh sách tài khoản',
   'pages.manageAccounts.new': 'Thêm mới',
   'pages.manageAccounts.chosen': 'đã chọn',
   'pages.manageAccounts.item': 'mục',

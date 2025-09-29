@@ -1,20 +1,20 @@
 import {
   ProFormSelect,
   ProFormText,
-  ProFormTextArea,
   StepsForm,
 } from '@ant-design/pro-components';
 import { FormattedMessage, useIntl, useRequest } from '@umijs/max';
-import { Button, Drawer, Input, Modal, message } from 'antd';
+import { Button, Modal, message } from 'antd';
 import React, { cloneElement, useCallback, useState } from 'react';
 import { updateRule } from '@/services/ant-design-pro/api';
 
 export type FormValueType = {
   name?: string;
-  desc?: string;
   role?: number;
   status?: number;
   phoneNumber?: string;
+  newPassword?: string;
+  confirmPassword?: string;
 } & Partial<API.RuleListItem>;
 
 export type UpdateFormProps = {
@@ -25,11 +25,9 @@ export type UpdateFormProps = {
 
 const UpdateForm: React.FC<UpdateFormProps> = (props) => {
   const { onOk, values, trigger } = props;
-
   const intl = useIntl();
 
   const [open, setOpen] = useState(false);
-
   const [messageApi, contextHolder] = message.useMessage();
 
   const { run } = useRequest(updateRule, {
@@ -75,8 +73,8 @@ const UpdateForm: React.FC<UpdateFormProps> = (props) => {
           render: (props, dom) => {
             const { step, onSubmit, onPre } = props;
             return [
-              // Nút "Quay lại" chỉ hiển thị ở bước 2
-              step === 1 && (
+              // Nút "Quay lại" hiển thị từ step 1 trở đi
+              step > 0 && (
                 <Button key="previous" onClick={() => onPre?.()}>
                   <FormattedMessage
                     id="pages.manageAccounts.updateForm.previous"
@@ -84,8 +82,8 @@ const UpdateForm: React.FC<UpdateFormProps> = (props) => {
                   />
                 </Button>
               ),
-              // Nút "Tiếp theo" chỉ hiển thị ở bước 1
-              step === 0 && (
+              // Nút "Tiếp theo" hiển thị nếu chưa ở step cuối
+              step < 2 && (
                 <Button
                   key="next"
                   type="primary"
@@ -97,8 +95,8 @@ const UpdateForm: React.FC<UpdateFormProps> = (props) => {
                   />
                 </Button>
               ),
-              // Nút "Cập nhật" chỉ hiển thị ở bước 2
-              step === 1 && (
+              // Nút "Cập nhật" chỉ hiển thị ở bước cuối
+              step === 2 && (
                 <Button
                   key="submit"
                   type="primary"
@@ -110,7 +108,7 @@ const UpdateForm: React.FC<UpdateFormProps> = (props) => {
                   />
                 </Button>
               ),
-              // Nút "Hủy" hiển thị ở cả hai bước
+              // Nút "Hủy" hiển thị ở tất cả step
               <Button key="cancel" onClick={onCancel}>
                 <FormattedMessage
                   id="pages.manageAccounts.updateForm.cancel"
@@ -144,6 +142,7 @@ const UpdateForm: React.FC<UpdateFormProps> = (props) => {
         }}
         onFinish={onFinish}
       >
+        {/* Step 1: Thông tin cơ bản */}
         <StepsForm.StepForm
           initialValues={values}
           title={intl.formatMessage({
@@ -189,9 +188,15 @@ const UpdateForm: React.FC<UpdateFormProps> = (props) => {
                   />
                 ),
               },
+              {
+                pattern: /^[0-9]{9,11}$/,
+                message: 'Số điện thoại không hợp lệ!',
+              },
             ]}
           />
         </StepsForm.StepForm>
+
+        {/* Step 2: Vai trò & trạng thái */}
         <StepsForm.StepForm
           initialValues={values}
           title={intl.formatMessage({
@@ -249,6 +254,66 @@ const UpdateForm: React.FC<UpdateFormProps> = (props) => {
             ]}
           />
         </StepsForm.StepForm>
+
+        {/* Step 3: Mật khẩu */}
+        {/* Step 3: Mật khẩu */}
+<StepsForm.StepForm
+  title={intl.formatMessage({
+    id: 'pages.manageAccounts.updateForm.passwordConfig',
+    defaultMessage: 'Cập nhật mật khẩu',
+  })}
+>
+  <ProFormText.Password
+    name="newPassword"
+    label={intl.formatMessage({
+      id: 'pages.manageAccounts.newPassword',
+      defaultMessage: 'Mật khẩu mới',
+    })}
+    placeholder="Nhập mật khẩu mới"
+    width="md"
+    rules={[
+      {
+        min: 6,
+        message: 'Mật khẩu phải có ít nhất 6 ký tự!',
+      },
+    ]}
+    fieldProps={{
+      autoComplete: 'new-password',
+    }}
+  />
+  <ProFormText.Password
+    name="confirmPassword"
+    label={intl.formatMessage({
+      id: 'pages.manageAccounts.confirmPassword',
+      defaultMessage: 'Xác nhận mật khẩu',
+    })}
+    placeholder="Nhập lại mật khẩu mới"
+    width="md"
+    rules={[
+      ({ getFieldValue }) => ({
+        validator(_, value) {
+          const newPassword = getFieldValue('newPassword');
+          if (!newPassword && !value) {
+            return Promise.resolve(); // Nếu không nhập gì thì cho qua
+          }
+          if (newPassword === value) {
+            return Promise.resolve();
+          }
+          return Promise.reject(
+            new Error('Mật khẩu xác nhận không khớp!'),
+          );
+        },
+      }),
+    ]}
+    fieldProps={{
+      autoComplete: 'new-password',
+    }}
+  />
+  <div style={{ fontSize: 12, color: '#888', marginTop: 8 }}>
+    Nếu để trống, mật khẩu sẽ không thay đổi.
+  </div>
+</StepsForm.StepForm>
+
       </StepsForm>
     </>
   );
