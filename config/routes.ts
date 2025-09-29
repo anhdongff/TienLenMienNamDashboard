@@ -1,6 +1,7 @@
-﻿import component from "@/locales/bn-BD/component";
-import route from "mock/route";
-import path from "path";
+﻿import route from 'mock/route';
+import path from 'path';
+import component from '@/locales/bn-BD/component';
+import { access } from 'fs';
 
 /**
  * @name Cấu hình tuyến đường umi
@@ -34,39 +35,39 @@ export default [
   },
   //Tong quan bao cao
   {
-  path: '/reports',
-  name: 'Tổng quan',
-  icon: 'BarChartOutlined',
-  //component: './Reports',
-  routes: [
-    {
-      path: '/reports',
-      name: 'Báo cáo chung',
-      icon: 'DashboardOutlined',
-      component: './Reports',
-    },
-    {
-      path: '/reports/player',
-      name: 'Báo cáo người dùng',
-      icon: 'UserOutlined',
-      component: './Reports/PlayerReport',
-    },
-    {
-      path: '/reports/revenue',
-      name: 'Doanh thu hàng tháng',
-      icon: 'FundOutlined',
-      component: './Reports/MonthlyRevenue',
-    },
-    {
-      path: '/reports/transactions',
-      name: 'Số giao dịch trong ngày',
-      icon: 'LineChartOutlined',
-      component: './Reports/DailyActiveUsers',
-    },
+    path: '/reports',
+    name: 'Tổng quan',
+    icon: 'BarChartOutlined',
+    //component: './Reports',
+    routes: [
+      {
+        path: '/reports',
+        name: 'Báo cáo chung',
+        icon: 'DashboardOutlined',
+        component: './Reports',
+      },
+      {
+        path: '/reports/player',
+        name: 'Báo cáo người dùng',
+        icon: 'UserOutlined',
+        component: './Reports/PlayerReport',
+      },
+      {
+        path: '/reports/revenue',
+        name: 'Doanh thu hàng tháng',
+        icon: 'FundOutlined',
+        component: './Reports/MonthlyRevenue',
+      },
+      {
+        path: '/reports/transactions',
+        name: 'Số giao dịch trong ngày',
+        icon: 'LineChartOutlined',
+        component: './Reports/DailyActiveUsers',
+      },
     ],
   },
 
-   {
+  {
     path: '/admin',
     name: 'admin',
     icon: 'crown',
@@ -127,17 +128,25 @@ export default [
   // Thanh: cấu hình route trang mange-accounts
   {
     name: 'Quản lý tài khoản',
-    icon: 'user',
+    icon: 'crown',
     path: '/mange-accounts',
+    access: 'canAdmin',
     component: './mange-accounts/index',
   },
-  // quan li tai chinh 
+  // quan li tai chinh
   {
-  path: '/finance',
-  name: 'Quản lý tài chính',
-  icon: 'DollarOutlined',
-  component: './Finance',
+    path: '/finance',
+    name: 'Quản lý tài chính',
+    icon: 'DollarOutlined',
+    component: './Finance',
   },
 
 
+  {
+    name: 'Thông tin cá nhân',
+    icon: 'user',
+    access: 'canUser',
+    path: '/personal-information',
+    component: './personal-information/index',
+  },
 ];

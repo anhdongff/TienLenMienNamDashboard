@@ -4,7 +4,6 @@ import {
   ModalForm,
   ProFormSelect,
   ProFormText,
-  ProFormTextArea,
 } from '@ant-design/pro-components';
 import { FormattedMessage, useIntl, useRequest } from '@umijs/max';
 import { Button, message } from 'antd';
@@ -19,9 +18,6 @@ const CreateForm: FC<CreateFormProps> = (props) => {
   const { reload } = props;
 
   const [messageApi, contextHolder] = message.useMessage();
-  /**
-   * Cấu hình quốc tế hóa
-   */
   const intl = useIntl();
 
   const { run, loading } = useRequest(addRule, {
@@ -58,8 +54,9 @@ const CreateForm: FC<CreateFormProps> = (props) => {
           cancelText: 'Hủy',
         }}
         onFinish={async (value) => {
-          await run({ data: value as API.RuleListItem });
-
+          // bỏ confirmPassword ra khỏi payload
+          const { confirmPassword, ...payload } = value;
+          await run({ data: payload as API.RuleListItem });
           return true;
         }}
       >
@@ -108,20 +105,12 @@ const CreateForm: FC<CreateFormProps> = (props) => {
             placeholder: 'Chọn vai trò',
           }}
           options={[
-            {
-              label: 'Tắt',
-              value: 0,
-            },
-            {
-              label: 'Admin',
-              value: 1,
-            },
-            {
-              label: 'Nhân viên',
-              value: 2,
-            },
+            { label: 'Tắt', value: 0 },
+            { label: 'Admin', value: 1 },
+            { label: 'Nhân viên', value: 2 },
           ]}
         />
+
         <ProFormText
           rules={[
             {
@@ -133,6 +122,10 @@ const CreateForm: FC<CreateFormProps> = (props) => {
                 />
               ),
             },
+            {
+              pattern: /^[0-9]{9,11}$/,
+              message: 'Số điện thoại không hợp lệ!',
+            },
           ]}
           width="md"
           name="phoneNumber"
@@ -142,6 +135,53 @@ const CreateForm: FC<CreateFormProps> = (props) => {
           })}
           fieldProps={{
             placeholder: 'Nhập số điện thoại',
+          }}
+        />
+
+        {/* Thêm mật khẩu */}
+        <ProFormText.Password
+          rules={[
+            {
+              required: true,
+              message: 'Mật khẩu là bắt buộc',
+            },
+            {
+              min: 6,
+              message: 'Mật khẩu phải có ít nhất 6 ký tự',
+            },
+          ]}
+          width="md"
+          name="password"
+          label="Mật khẩu"
+          fieldProps={{
+            placeholder: 'Nhập mật khẩu',
+            autoComplete: 'new-password',
+          }}
+        />
+
+        <ProFormText.Password
+          rules={[
+            {
+              required: true,
+              message: 'Vui lòng xác nhận mật khẩu',
+            },
+            ({ getFieldValue }) => ({
+              validator(_, value) {
+                if (!value || getFieldValue('password') === value) {
+                  return Promise.resolve();
+                }
+                return Promise.reject(
+                  new Error('Mật khẩu xác nhận không khớp!'),
+                );
+              },
+            }),
+          ]}
+          width="md"
+          name="confirmPassword"
+          label="Xác nhận mật khẩu"
+          fieldProps={{
+            placeholder: 'Nhập lại mật khẩu',
+            autoComplete: 'new-password',
           }}
         />
       </ModalForm>

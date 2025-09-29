@@ -44,8 +44,11 @@
     "antd": "^5.27.4",
     "antd-style": "^3.7.0",
     "axios": "^1.12.2",
+    "bcrypt": "^6.0.0",
     "classnames": "^2.5.1",
     "dayjs": "^1.11.13",
+    "firebase": "^12.3.0",
+    "firebase-admin": "^13.5.0",
     "moment": "^2.30.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
