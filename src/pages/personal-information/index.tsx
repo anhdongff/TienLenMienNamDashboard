@@ -1,23 +1,112 @@
+import React, { useEffect, useState } from 'react';
+import { Tabs, Form, Input, Button, Row, Col, message } from 'antd';
 import type { TabsProps } from 'antd';
-import { Button, Col, Form, Input, Row, Tabs } from 'antd';
-import React from 'react';
+import { getAuth, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
+import { getFirestore, doc, getDoc, updateDoc } from 'firebase/firestore';
+
+const db = getFirestore();
 
 const SettingsPage = () => {
   const [personalForm] = Form.useForm();
   const [passwordForm] = Form.useForm();
-  const [deleteForm] = Form.useForm();
+  const [loading, setLoading] = useState(true);
 
-  const onPersonalFinish = (values: any) => {
-    console.log('Personal Info Updated:', values);
+  /**
+   * Load thông tin người dùng từ Firestore
+   */
+  useEffect(() => {
+    const fetchUserData = async () => {
+      try {
+        const auth = getAuth();
+        const user = auth.currentUser;
+
+        if (!user) {
+          message.error('Chưa đăng nhập!');
+          return;
+        }
+
+        const docRef = doc(db, 'TaiKhoanQuanTri', user.uid);
+        const docSnap = await getDoc(docRef);
+
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+
+          personalForm.setFieldsValue({
+            lastName: data.HoTen?.split(' ').slice(0, -1).join(' '),
+            firstName: data.HoTen?.split(' ').slice(-1).join(' '),
+            phoneNumber: data.SoDT,
+            email: data.Email,
+          });
+        }
+      } catch (error) {
+        console.error('Error loading user info:', error);
+        message.error('Không thể tải thông tin người dùng');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUserData();
+  }, [personalForm]);
+
+  /**
+   * Cập nhật thông tin cá nhân
+   */
+  const onPersonalFinish = async (values: any) => {
+    try {
+      const auth = getAuth();
+      const user = auth.currentUser;
+
+      if (!user) {
+        message.error('Chưa đăng nhập!');
+        return;
+      }
+
+      const docRef = doc(db, 'TaiKhoanQuanTri', user.uid);
+
+      await updateDoc(docRef, {
+        HoTen: values.lastName + ' ' + values.firstName,
+        SoDT: values.phoneNumber,
+        Email: values.email,
+        NgayCapNhat: new Date(),
+      });
+
+      message.success('Cập nhật thông tin thành công!');
+    } catch (error) {
+      console.error('Update failed:', error);
+      message.error('Cập nhật thất bại!');
+    }
   };
 
-  const onPasswordFinish = (values: any) => {
-    console.log('Password Updated:', values);
-  };
+  /**
+   * Cập nhật mật khẩu bằng Firebase Auth
+   */
+  const onPasswordFinish = async (values: any) => {
+    const auth = getAuth();
+    const user = auth.currentUser;
 
-  const onDeleteFinish = (values: any) => {
-    console.log('Account Deletion Confirmed:', values);
-    // Add deletion logic here
+    if (!user || !user.email) {
+      message.error('Chưa đăng nhập!');
+      return;
+    }
+
+    try {
+      // Re-authenticate user trước khi đổi mật khẩu
+      const credential = EmailAuthProvider.credential(user.email, values.currentPassword);
+      await reauthenticateWithCredential(user, credential);
+
+      // Đổi mật khẩu mới
+      await updatePassword(user, values.newPassword);
+      message.success('Cập nhật mật khẩu thành công!');
+      passwordForm.resetFields();
+    } catch (error: any) {
+      console.error('Update password error:', error);
+      if (error.code === 'auth/wrong-password') {
+        message.error('Mật khẩu hiện tại không đúng!');
+      } else {
+        message.error('Cập nhật mật khẩu thất bại!');
+      }
+    }
   };
 
   const items: TabsProps['items'] = [
@@ -28,12 +117,6 @@ const SettingsPage = () => {
         <Form
           form={personalForm}
           layout="vertical"
-          initialValues={{
-            lastName: 'Nguyen',
-            firstName: 'Thanh',
-            phoneNumber: '0912345678',
-            email: 'thptdaian.nguyenngocthanhk1922@gmail.com',
-          }}
           onFinish={onPersonalFinish}
         >
           <Row gutter={16}>
@@ -57,12 +140,10 @@ const SettingsPage = () => {
             </Col>
           </Row>
 
-          {/* --- Đã thay Tên Hiển Thị thành Số Điện Thoại --- */}
           <Form.Item
             label="Số Điện Thoại"
             name="phoneNumber"
             rules={[
-              { required: true, message: 'Vui lòng nhập số điện thoại!' },
               {
                 pattern: /^[0-9]{9,11}$/,
                 message: 'Số điện thoại không hợp lệ!',
@@ -80,11 +161,7 @@ const SettingsPage = () => {
             label="Địa Chỉ Email"
             name="email"
             rules={[
-              {
-                required: true,
-                type: 'email',
-                message: 'Vui lòng nhập email hợp lệ!',
-              },
+              { type: 'email', message: 'Vui lòng nhập email hợp lệ!' },
             ]}
           >
             <Input style={{ height: '40px', width: '100%' }} />
@@ -101,6 +178,7 @@ const SettingsPage = () => {
               height: '36px',
               fontSize: '14px',
             }}
+            loading={loading}
           >
             Cập Nhật Thông Tin
           </Button>
@@ -115,9 +193,7 @@ const SettingsPage = () => {
           <Form.Item
             label="Mật Khẩu Hiện Tại"
             name="currentPassword"
-            rules={[
-              { required: true, message: 'Vui lòng nhập mật khẩu hiện tại!' },
-            ]}
+            rules={[{ required: true, message: 'Vui lòng nhập mật khẩu hiện tại!' }]}
           >
             <Input.Password style={{ height: '40px', width: '100%' }} />
           </Form.Item>
@@ -146,7 +222,7 @@ const SettingsPage = () => {
           >
             <Input.Password style={{ height: '40px', width: '100%' }} />
           </Form.Item>
-          <div style={{ height: '40px' }} />
+
           <Button
             type="primary"
             htmlType="submit"

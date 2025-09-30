@@ -133,7 +133,7 @@ const Login: React.FC = () => {
 
   const handleSubmit = async (values: { email: string; password: string }) => {
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+      const userCredential = await signInWithEmailAndPassword(auth, values.email + '@gmail.com', values.password);
       if (userCredential.user) {
         message.success(intl.formatMessage({ id: 'pages.login.success', defaultMessage: 'Đăng nhập thành công！' }));
         await handleRoleRedirect();
@@ -200,7 +200,7 @@ useEffect(() => {
             centered
             items={[
               { key: 'account', label: intl.formatMessage({ id: 'pages.login.accountLogin.tab', defaultMessage: 'Đăng nhập bằng tài khoản và mật khẩu' }) },
-              { key: 'mobile', label: intl.formatMessage({ id: 'pages.login.phoneLogin.tab', defaultMessage: 'Đăng nhập bằng số điện thoại' }) },
+              // { key: 'mobile', label: intl.formatMessage({ id: 'pages.login.phoneLogin.tab', defaultMessage: 'Đăng nhập bằng số điện thoại' }) },
             ]}
           />
           {status === 'error' && loginType === 'account' && <LoginMessage content={errorMessage || 'Tài khoản hoặc mật khẩu sai'} />}
@@ -209,10 +209,10 @@ useEffect(() => {
               <ProFormText
                 name="email"
                 fieldProps={{ size: 'large', prefix: <UserOutlined /> }}
-                placeholder="Enter your email"
+                placeholder="Enter your account"
                 rules={[
                   { required: true, message: <FormattedMessage id="pages.login.username.required" defaultMessage="Vui lòng nhập email!" /> },
-                  { type: 'email', message: <FormattedMessage id="pages.login.email.invalid" defaultMessage="Định dạng email không hợp lệ!" /> },
+                  // { type: 'email', message: <FormattedMessage id="pages.login.email.invalid" defaultMessage="Định dạng email không hợp lệ!" /> },
                 ]}
               />
               <ProFormText.Password
