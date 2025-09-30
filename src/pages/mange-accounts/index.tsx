@@ -1,258 +1,217 @@
-import type {
-  ActionType,
-  ProColumns,
-  ProDescriptionsItemProps,
-} from '@ant-design/pro-components';
+import type { ActionType, ProColumns, ProDescriptionsItemProps } from '@ant-design/pro-components';
 import {
   FooterToolbar,
   PageContainer,
   ProDescriptions,
   ProTable,
 } from '@ant-design/pro-components';
-import { FormattedMessage, useIntl, useRequest } from '@umijs/max';
-import { Button, Drawer, Input, message } from 'antd';
-import ConfigProvider from 'antd/es/config-provider'; // Import ConfigProvider
-import viVN from 'antd/es/locale/vi_VN'; // Import locale tiếng Việt
+import { Button, Drawer, message } from 'antd';
+import ConfigProvider from 'antd/es/config-provider'; 
+import viVN from 'antd/es/locale/vi_VN';
 import React, { useCallback, useRef, useState } from 'react';
-import { removeRule, rule } from '@/services/ant-design-pro/api';
+import { db } from '../../../config/firebaseConfig'; // file cấu hình Firebase client
+import { getDocs, collection, deleteDoc, doc } from "firebase/firestore";
 import CreateForm from './components/CreateForm';
 import UpdateForm from './components/UpdateForm';
+
+interface AccountItem {
+  key: string;
+  name: string;
+  phoneNumber: string;
+  role: string;
+  status: number; // 0: active, 1: inactive
+}
+
+/**
+ * Gọi Firestore để lấy danh sách tài khoản + search
+ */
+async function rule(params: any) {
+  try {
+    const snapshot = await getDocs(collection(db, "TaiKhoanQuanTri"));
+    let data: AccountItem[] = snapshot.docs.map((docSnap) => {
+      const d = docSnap.data();
+      return {
+        key: docSnap.id,
+        name: d.TenDangNhap || "",
+        phoneNumber: d.SoDT != null ? String(d.SoDT) : "", // Chuyển number sang string
+        role: d.VaiTro || "",
+        status: d.TrangThai ? 0 : 1,
+      };
+    });
+
+    // Chuẩn hóa số điện thoại: loại bỏ khoảng trắng và đảm bảo là chuỗi
+    const normalizePhoneNumber = (phone: string | number) => {
+      if (!phone && phone !== 0) return "";
+      return String(phone).replace(/\s/g, "");
+    };
+
+    // Debug params
+    console.log("Search params:", params);
+
+    // Lọc client-side
+    if (params?.name) {
+      data = data.filter((item) =>
+        item.name?.toLowerCase().includes(params.name.toLowerCase())
+      );
+    }
+
+    if (params?.phoneNumber) {
+      const searchPhone = normalizePhoneNumber(params.phoneNumber);
+      data = data.filter((item) => {
+        const itemPhone = normalizePhoneNumber(item.phoneNumber);
+        const match = itemPhone.includes(searchPhone);
+        console.log(
+          `Comparing: search=${searchPhone}, item=${itemPhone}, match=${match}`
+        );
+        return match;
+      });
+    }
+
+    if (params?.role) {
+      data = data.filter((item) => item.role === params.role);
+    }
+
+    if (params?.status !== undefined && params?.status !== "") {
+      data = data.filter((item) => item.status === Number(params.status));
+    }
+
+    console.log("Filtered data:", data);
+
+    return {
+      data,
+      success: true,
+      total: data.length,
+    };
+  } catch (error) {
+    console.error("Error fetching accounts:", error);
+    return {
+      data: [],
+      success: false,
+    };
+  }
+}
 
 const TableList: React.FC = () => {
   const actionRef = useRef<ActionType | null>(null);
 
   const [showDetail, setShowDetail] = useState<boolean>(false);
-  const [currentRow, setCurrentRow] = useState<API.RuleListItem>();
-  const [selectedRowsState, setSelectedRows] = useState<API.RuleListItem[]>([]);
-
-  /**
-   * Cấu hình quốc tế hóa
-   */
-  const intl = useIntl();
+  const [currentRow, setCurrentRow] = useState<AccountItem>();
+  const [selectedRowsState, setSelectedRows] = useState<AccountItem[]>([]);
 
   const [messageApi, contextHolder] = message.useMessage();
 
-  const { run: delRun, loading } = useRequest(removeRule, {
-    manual: true,
-    onSuccess: () => {
-      setSelectedRows([]);
-      actionRef.current?.reloadAndRest?.();
-
-      messageApi.success('Xóa thành công và sẽ làm mới ngay');
+  const columns: ProColumns<AccountItem>[] = [
+  {
+    title: "Tên đăng nhập",
+    dataIndex: "name",
+    fieldProps: { placeholder: "Nhập tên đăng nhập" },
+    sorter: (a, b) => a.name.localeCompare(b.name), // Sắp xếp chuỗi cho name
+    render: (dom, entity) => (
+      <a
+        onClick={() => {
+          setCurrentRow(entity);
+          setShowDetail(true);
+        }}
+      >
+        {dom}
+      </a>
+    ),
+  },
+  {
+    title: "Số điện thoại",
+    dataIndex: "phoneNumber",
+    valueType: "text",
+    fieldProps: {
+      placeholder: "Nhập số điện thoại",
     },
-    onError: () => {
-      messageApi.error('Xóa thất bại, vui lòng thử lại');
-    },
-  });
-
-  const columns: ProColumns<API.RuleListItem>[] = [
-    {
-      title: (
-        <FormattedMessage
-          id="pages.manageAccounts.updateForm.ruleName.nameLabel"
-          defaultMessage="Tên đăng nhập"
-        />
-      ),
-      dataIndex: 'name',
-      fieldProps: {
-        placeholder: 'Nhập tên đăng nhập',
-      },
-      render: (dom, entity) => {
-        return (
-          <a
-            onClick={() => {
-              setCurrentRow(entity);
-              setShowDetail(true);
-            }}
-          >
-            {dom}
-          </a>
-        );
+    formItemProps: {
+      normalize: (value) => {
+        if (!value && value !== 0) return "";
+        return String(value).replace(/\s/g, "");
       },
     },
-    {
-      title: (
-        <FormattedMessage
-          id="pages.manageAccounts.ID"
-          defaultMessage="ID người dùng"
-        />
-      ),
-      fieldProps: {
-        placeholder: 'Nhập ID để tìm kiếm',
-      },
-      dataIndex: 'desc',
-      valueType: 'textarea',
-    },
-    {
-      title: (
-        <FormattedMessage
-          id="pages.manageAccounts.role"
-          defaultMessage="Vai trò"
-        />
-      ),
-      dataIndex: 'role',
-      hideInForm: false, // để có thể chọn role khi tạo/sửa
-      valueType: 'select', // hiển thị dưới dạng dropdown
-      fieldProps: {
-        placeholder: 'Chọn vai trò',
-        options: [
-          {
-            label: 'Tắt',
-            value: 0,
-          },
-          {
-            label: 'Admin',
-            value: 1,
-          },
-          {
-            label: 'Nhân viên',
-            value: 2,
-          },
-        ],
-      },
-    },
-    {
-      title: (
-        <FormattedMessage
-          id="pages.manageAccounts.titleStatus"
-          defaultMessage="Trạng thái"
-        />
-      ),
-      dataIndex: 'status',
-      fieldProps: {
-        placeholder: 'Chọn trạng thái',
-      },
-      hideInForm: true,
-      valueEnum: {
-        0: {
-          text: (
-            <FormattedMessage
-              id="pages.manageAccounts.nameStatus.running"
-              defaultMessage="Đang hoạt động"
-            />
-          ),
-          status: 'Processing',
-        },
-        1: {
-          text: (
-            <FormattedMessage
-              id="pages.manageAccounts.nameStatus.abnormal"
-              defaultMessage="Tắt hoạt động"
-            />
-          ),
-          status: 'Error',
-        },
-      },
-    },
-    {
-      title: (
-        <FormattedMessage
-          id="pages.manageAccounts.sdt"
-          defaultMessage="Số điện thoại"
-        />
-      ),
-      fieldProps: {
-        placeholder: 'Nhập số điện thoại',
-      },
-      dataIndex: 'phoneNumber', // đổi sang field số điện thoại trong DB/API
-      sorter: true,
-      valueType: 'text', // kiểu text thay vì dateTime
-      renderFormItem: (item, { defaultRender, ...rest }, form) => {
-        const status = form.getFieldValue('status');
-        if (`${status}` === '0') {
-          return false;
-        }
-        if (`${status}` === '3') {
-          return (
-            <Input
-              {...rest}
-              placeholder={intl.formatMessage({
-                id: 'pages.manageAccounts.enterPhone',
-                defaultMessage: 'Vui lòng nhập số điện thoại!',
-              })}
-            />
-          );
-        }
-        return defaultRender(item);
-      },
-    },
-    {
-      title: (
-        <FormattedMessage
-          id="pages.manageAccounts.titleOption"
-          defaultMessage="Thao tác"
-        />
-      ),
-      dataIndex: 'option',
-      valueType: 'option',
-      render: (_, record) => [
-        <UpdateForm
-          trigger={
-            <a>
-              <FormattedMessage
-                id="pages.manageAccounts.config"
-                defaultMessage="Chỉnh sửa"
-              />
-            </a>
-          }
-          key="config"
-          onOk={actionRef.current?.reload}
-          values={record}
-        />,
-        // <a key="subscribeAlert" href="https://procomponents.ant.design/">
-        //   <FormattedMessage
-        //     id="pages.manageAccounts.subscribeAlert"
-        //     defaultMessage="Đăng ký cảnh báo"
-        //   />
-        // </a>,
+    sorter: (a, b) => a.phoneNumber.localeCompare(b.phoneNumber), // Sắp xếp chuỗi cho phoneNumber
+  },
+  // Các cột khác giữ nguyên
+  {
+    title: "Vai trò",
+    dataIndex: "role",
+    valueType: "select",
+    fieldProps: {
+      placeholder: "Chọn vai trò",
+      options: [
+        { label: "Admin", value: "Admin" },
+        { label: "Nhân viên", value: "User" },
       ],
     },
-  ];
+  },
+  {
+    title: "Trạng thái",
+    dataIndex: "status",
+    valueType: "select",
+    fieldProps: {
+      placeholder: "Chọn trạng thái",
+      options: [
+        { label: "Đang hoạt động", value: 0 },
+        { label: "Tắt hoạt động", value: 1 },
+      ],
+    },
+    valueEnum: {
+      0: { text: "Đang hoạt động", status: "Processing" },
+      1: { text: "Tắt hoạt động", status: "Error" },
+    },
+  },
+  {
+    title: "Thao tác",
+    dataIndex: "option",
+    valueType: "option",
+    render: (_, record) => [
+      <UpdateForm
+        trigger={<a>Chỉnh sửa</a>}
+        key="config"
+        onOk={actionRef.current?.reload}
+        values={record as unknown as Partial<API.RuleListItem>}
+      />,
+    ],
+  },
+];
 
   /**
-   * Xóa node
-   *
-   * @param selectedRows
+   * Xóa tài khoản
    */
-  const handleRemove = useCallback(
-    async (selectedRows: API.RuleListItem[]) => {
-      if (!selectedRows?.length) {
-        messageApi.warning('Vui lòng chọn mục để xóa');
+  const handleRemove = useCallback(async (selectedRows: AccountItem[]) => {
+    if (!selectedRows?.length) {
+      messageApi.warning('Vui lòng chọn mục để xóa');
+      return;
+    }
 
-        return;
-      }
-
-      await delRun({
-        data: {
-          key: selectedRows.map((row) => row.key),
-        },
-      });
-    },
-    [delRun, messageApi.warning],
-  );
+    try {
+      await Promise.all(
+        selectedRows.map((row) =>
+          deleteDoc(doc(db, "TaiKhoanQuanTri", row.key))
+        )
+      );
+      messageApi.success('Đã xóa thành công');
+      actionRef.current?.reload?.();
+    } catch (error) {
+      messageApi.error('Xóa thất bại');
+      console.error(error);
+    }
+  }, [messageApi]);
 
   return (
     <ConfigProvider locale={viVN}>
-      {' '}
-      {/* Wrap toàn bộ với ConfigProvider và locale vi_VN */}
       <PageContainer>
         {contextHolder}
-        <ProTable<API.RuleListItem, API.PageParams>
-          headerTitle={intl.formatMessage({
-            id: 'pages.manageAccounts.title',
-            defaultMessage: 'Danh sách tài khoản',
-          })}
+        <ProTable<AccountItem>
+          headerTitle="Danh sách tài khoản"
           actionRef={actionRef}
           rowKey="key"
           search={{
             labelWidth: 'auto',
             resetText: 'Đặt lại',
             searchText: 'Tìm kiếm',
-            collapseRender: (collapsed) => (collapsed ? 'Mở rộng' : 'Thu gọn'),
           }}
-          //  form={{
-          //   // layout: 'vertical', // hoặc 'horizontal'
-          // }}
           toolBarRender={() => [
             <CreateForm key="create" reload={actionRef.current?.reload} />,
           ]}
@@ -268,31 +227,18 @@ const TableList: React.FC = () => {
           <FooterToolbar
             extra={
               <div>
-                <FormattedMessage
-                  id="pages.manageAccounts.chosen"
-                  defaultMessage="Đã chọn"
-                />{' '}
-                <a style={{ fontWeight: 600 }}>{selectedRowsState.length}</a>{' '}
-                <FormattedMessage
-                  id="pages.manageAccounts.item"
-                  defaultMessage="mục"
-                />
-                &nbsp;
+                Đã chọn <a style={{ fontWeight: 600 }}>{selectedRowsState.length}</a> mục
               </div>
             }
           >
             <Button
-              loading={loading}
               type="primary"
               danger
               onClick={() => {
                 handleRemove(selectedRowsState);
               }}
             >
-              <FormattedMessage
-                id="pages.manageAccounts.batchDeletion"
-                defaultMessage="Xóa"
-              />
+              Xóa
             </Button>
           </FooterToolbar>
         )}
@@ -307,7 +253,7 @@ const TableList: React.FC = () => {
           closable={false}
         >
           {currentRow?.name && (
-            <ProDescriptions<API.RuleListItem>
+            <ProDescriptions<AccountItem>
               column={2}
               title={currentRow?.name}
               request={async () => ({
@@ -316,7 +262,7 @@ const TableList: React.FC = () => {
               params={{
                 id: currentRow?.name,
               }}
-              columns={columns as ProDescriptionsItemProps<API.RuleListItem>[]}
+              columns={columns as ProDescriptionsItemProps<AccountItem>[]}
             />
           )}
         </Drawer>
@@ -324,4 +270,5 @@ const TableList: React.FC = () => {
     </ConfigProvider>
   );
 };
+
 export default TableList;
