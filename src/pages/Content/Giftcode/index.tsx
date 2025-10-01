@@ -1,99 +1,164 @@
-import React, { useRef, useState } from 'react';
-import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { ProTable } from '@ant-design/pro-components';
-import { Button, Space, ConfigProvider, Modal, message } from 'antd';
-import { request } from '@umijs/max';
+import {
+  type ActionType,
+  type ProColumns,
+  ProTable,
+} from '@ant-design/pro-components';
+import { Button, ConfigProvider, DatePicker, message, Space } from 'antd';
 import viVN from 'antd/es/locale/vi_VN';
-import UpdateGiftcodeModal, { Giftcode } from '../Edit/UpdateGiftcode_index';
+import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
+import React, { useRef, useState } from 'react';
+import { db } from '../../../../config/firebaseConfig';
+import UpdateGiftcodeModal, {
+  type Giftcode,
+} from '../Edit/UpdateGiftcode_index';
 
-type GiftcodeItem = {
-  id: number;
-  code: string;
-  amount: number;
-  quantity: number;
-  status: string;
-  createdAt: string;
-  expiredAt: string;
-};
-
-const Giftcode: React.FC = () => {
+const GiftcodePage: React.FC = () => {
   const actionRef = useRef<ActionType>(null);
-  const [selectedRows, setSelectedRows] = useState<GiftcodeItem[]>([]);
-
-  // Quản lý modal Thêm / Chỉnh sửa
   const [modalVisible, setModalVisible] = useState(false);
-  const [editingGiftcode, setEditingGiftcode] = useState<Giftcode | undefined>(undefined);
+  const [editingGiftcode, setEditingGiftcode] = useState<Giftcode | undefined>(
+    undefined,
+  );
+  const [selectedRows, setSelectedRows] = useState<Giftcode[]>([]);
 
-  // Gọi API mock
-  const fetchGiftcodes = async () => {
-    const res = await request('/api/giftcodes');
-    return {
-      data: res.data,
-      success: res.success,
-    };
+  // Lấy dữ liệu từ Firebase
+  const fetchGiftcodes = async (params?: any) => {
+    try {
+      const snapshot = await getDocs(collection(db, 'MaQuaTang'));
+      let data: Giftcode[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data() as any;
+        return {
+          id: docSnap.id,
+          code: docSnap.id,
+          amount: d.Tien,
+          quantity: d.SoLuongConLai,
+          createdAt: d.ThoiGianTao?.toDate
+            ? d.ThoiGianTao.toDate()
+            : new Date(d.ThoiGianTao),
+          expiredAt: d.ThoiGianKetThuc?.toDate
+            ? d.ThoiGianKetThuc.toDate()
+            : new Date(d.ThoiGianKetThuc),
+          activatedAt: d.ThoiGianKichHoat?.toDate
+            ? d.ThoiGianKichHoat.toDate()
+            : d.ThoiGianKichHoat
+              ? new Date(d.ThoiGianKichHoat)
+              : null,
+          status:
+            new Date() >
+            (d.ThoiGianKetThuc?.toDate
+              ? d.ThoiGianKetThuc.toDate()
+              : new Date(d.ThoiGianKetThuc))
+              ? 'expired'
+              : 'active',
+        };
+      });
+
+      // Tìm kiếm
+      if (params?.code)
+        data = data.filter((item) =>
+          item.code.toLowerCase().includes(params.code.toLowerCase()),
+        ); // Tìm theo mã giftcode
+      if (params?.amount)
+        data = data.filter((item) => item.amount === Number(params.amount)); // Tìm theo số tiền
+      if (params?.quantity)
+        data = data.filter((item) => item.quantity === Number(params.quantity)); // Tìm theo số lượng
+
+      const createdAt = params?.createdAt ? new Date(params.createdAt) : null;
+      const expiredAt = params?.expiredAt ? new Date(params.expiredAt) : null;
+      const activatedAt = params?.activatedAt
+        ? new Date(params.activatedAt)
+        : null;
+
+      if (createdAt && expiredAt) {
+        //Nếu nhập cả 2 ngày tạo và ngày kết thúc -> lọc theo khoảng thời gian
+        data = data.filter(
+          (item) => item.createdAt >= createdAt && item.expiredAt <= expiredAt,
+        );
+      } else if (createdAt) {
+        // Nếu chỉ nhập Thời gian tạo -> lọc chính xác ngày đó
+        data = data.filter(
+          (item) => item.createdAt.toDateString() === createdAt.toDateString(),
+        );
+      } else if (expiredAt) {
+        // Nếu chỉ nhập Thời gian kết thúc -> lọc chính xác ngày đó
+        data = data.filter(
+          (item) => item.expiredAt.toDateString() === expiredAt.toDateString(),
+        );
+      }
+      // Nếu nhập Thời gian kích hoạt -> lọc chính xác ngày đó
+      if (activatedAt) {
+        data = data.filter(
+          (item) =>
+            item.activatedAt &&
+            item.activatedAt.toDateString() === activatedAt.toDateString(),
+        );
+      }
+
+      return { data, success: true, total: data.length };
+    } catch (error) {
+      console.error(error);
+      message.error('Lấy Giftcode thất bại!');
+      return { data: [], success: false };
+    }
   };
-
-  // Hàm xóa
+  //Xóa nhiều giftcode
   const handleDelete = async () => {
-    Modal.confirm({
-      title: 'Xác nhận xóa',
-      content: `Bạn có chắc muốn xóa ${selectedRows.length} giftcode đã chọn không?`,
-      okText: 'Xóa',
-      cancelText: 'Hủy',
-      onOk: async () => {
-        await request('/api/giftcodes', {
-          method: 'DELETE',
-          data: { ids: selectedRows.map((r) => r.id) },
-        });
-        message.success('Đã xóa thành công!');
-        setSelectedRows([]);
-        actionRef.current?.reload();
-      },
-    });
+    if (!selectedRows.length) return;
+    try {
+      await Promise.all(
+        selectedRows.map((r) => deleteDoc(doc(db, 'MaQuaTang', r.code))),
+      );
+      message.success('Xóa thành công!');
+      setSelectedRows([]);
+      actionRef.current?.reload();
+    } catch (error) {
+      message.error('Xóa thất bại!');
+      console.error(error);
+    }
   };
-
-  // Cột bảng
-  const columns: ProColumns<GiftcodeItem>[] = [
+  // Định nghĩa các cột cho bảng
+  const columns: ProColumns<Giftcode>[] = [
     {
-      title: 'ID',
-      dataIndex: 'id',
-      valueType: 'digit',
-    },
-    {
-      title: 'Mã quà tặng',
+      title: 'Mã Giftcode',
       dataIndex: 'code',
-      valueType: 'text',
+      fieldProps: { placeholder: 'Tìm mã' },
     },
     {
       title: 'Số tiền',
       dataIndex: 'amount',
-      sorter: true,
-      render: (_, record) => `${record.amount.toLocaleString()} VNĐ`,
+      sorter: (a, b) => a.amount - b.amount,
+      fieldProps: { placeholder: 'Tìm số tiền' },
+      render: (_, r) => r.amount.toLocaleString(),
     },
     {
       title: 'Số lượng còn lại',
       dataIndex: 'quantity',
-      valueType: 'digit',
-      sorter: true,
+      sorter: (a, b) => a.quantity - b.quantity,
+      fieldProps: { placeholder: 'Tìm số lượng' },
     },
     {
-      title: 'Tình trạng',
-      dataIndex: 'status',
-      valueType: 'select',
-      valueEnum: {
-        active: { text: 'Đang hoạt động', status: 'Success' },
-        expired: { text: 'Hết hạn', status: 'Default' },
-      },
-    },
-    {
-      title: 'Ngày tạo',
+      title: 'Thời gian tạo',
       dataIndex: 'createdAt',
       valueType: 'dateTime',
+      fieldProps: { placeholder: 'Chọn thời gian tạo' },
+      sorter: (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+      render: (_, r) => r.createdAt.toLocaleString(),
     },
     {
-      title: 'Ngày kết thúc',
+      title: 'Thời gian kết thúc',
       dataIndex: 'expiredAt',
       valueType: 'dateTime',
+      fieldProps: { placeholder: 'Chọn thời gian kết thúc' },
+      sorter: (a, b) => a.expiredAt.getTime() - b.expiredAt.getTime(),
+      render: (_, r) => r.expiredAt.toLocaleString(),
+    },
+    {
+      title: 'Thời gian kích hoạt',
+      dataIndex: 'activatedAt',
+      valueType: 'dateTime',
+      fieldProps: { placeholder: 'Chọn thời gian kích hoạt' },
+      sorter: (a, b) =>
+        (a.activatedAt?.getTime() || 0) - (b.activatedAt?.getTime() || 0),
+      render: (_, r) => (r.activatedAt ? r.activatedAt.toLocaleString() : ''),
     },
     {
       title: 'Tùy chọn',
@@ -102,15 +167,7 @@ const Giftcode: React.FC = () => {
         <a
           key="edit"
           onClick={() => {
-            setEditingGiftcode({
-              id: record.id,
-              code: record.code,
-              amount: record.amount,
-              quantity: record.quantity,
-              status: record.status,
-              createdAt: record.createdAt,
-              expiredAt: record.expiredAt,
-            });
+            setEditingGiftcode(record);
             setModalVisible(true);
           }}
         >
@@ -119,33 +176,25 @@ const Giftcode: React.FC = () => {
       ],
     },
   ];
-
+  // Giao diện chính của trang
   return (
     <ConfigProvider locale={viVN}>
-      <ProTable<GiftcodeItem>
+      <ProTable<Giftcode>
         headerTitle="Danh sách Giftcode"
         actionRef={actionRef}
         rowKey="id"
-        search={{ labelWidth: 'auto' }}
-        request={fetchGiftcodes}
         columns={columns}
-        pagination={{ pageSize: 5 }}
-        rowSelection={{
-          onChange: (_, rows) => setSelectedRows(rows),
-        }}
+        rowSelection={{ onChange: (_, rows) => setSelectedRows(rows) }}
         toolBarRender={() => [
           <Space key="toolbar">
-            <Button type="primary" onClick={() => actionRef.current?.reload()}>
-              Làm mới
-            </Button>
             <Button
-              type="dashed"
+              type="primary"
               onClick={() => {
-                setEditingGiftcode(undefined); // Thêm mới
+                setEditingGiftcode(undefined);
                 setModalVisible(true);
               }}
             >
-              Thêm Giftcode
+              + Thêm Giftcode
             </Button>
             {selectedRows.length > 0 && (
               <Button danger onClick={handleDelete}>
@@ -154,20 +203,25 @@ const Giftcode: React.FC = () => {
             )}
           </Space>,
         ]}
+        search={{
+          labelWidth: 'auto',
+          resetText: 'Đặt lại',
+          searchText: 'Tìm kiếm',
+        }}
+        request={fetchGiftcodes}
+        pagination={{ pageSize: 5 }}
       />
-
-      {/* Modal Thêm / Chỉnh sửa Giftcode */}
       <UpdateGiftcodeModal
         visible={modalVisible}
         giftcodeData={editingGiftcode}
         onClose={() => setModalVisible(false)}
         onUpdate={() => {
-          actionRef.current?.reload();
           setEditingGiftcode(undefined);
+          actionRef.current?.reload();
         }}
       />
     </ConfigProvider>
   );
 };
 
-export default Giftcode;
+export default GiftcodePage;

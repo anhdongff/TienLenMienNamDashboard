@@ -1,7 +1,7 @@
-﻿import route from 'mock/route';
+﻿import { access } from 'fs';
+import route from 'mock/route';
 import path from 'path';
 import component from '@/locales/bn-BD/component';
-import { access } from 'fs';
 
 /**
  * @name Cấu hình tuyến đường umi
@@ -99,7 +99,7 @@ export default [
     layout: false,
     path: './*',
   },
-    // Thành: cấu hình route trang content
+  // Thành: cấu hình route trang content
   {
     path: '/Content',
     name: 'Quản lý nội dung',
@@ -108,11 +108,13 @@ export default [
       {
         path: '/Content/Event',
         name: 'Event Sự kiện',
+        access: 'canUser',
         component: './Content/Event/index',
       },
       {
         path: '/Content/Giftcode',
         name: 'Mã quà tặng Giftcode',
+        access: 'canUser',
         component: './Content/Giftcode/index',
       },
     ],
@@ -122,6 +124,7 @@ export default [
     name: 'Chăm sóc khách hàng',
     icon: 'CustomerServiceOutlined',
     path: '/Support',
+    access: 'canUser',
     component: './Support/index',
   },
 
@@ -140,7 +143,6 @@ export default [
     icon: 'DollarOutlined',
     component: './Finance',
   },
-
 
   {
     name: 'Thông tin cá nhân',
