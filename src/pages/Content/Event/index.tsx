@@ -1,23 +1,88 @@
-import React, { useRef, useState } from 'react';
-import type { ActionType, ProColumns } from '@ant-design/pro-components';
-import { ProTable, FooterToolbar } from '@ant-design/pro-components';
-import { Button, Space, ConfigProvider, message, Modal } from 'antd';
+import {
+  type ActionType,
+  type ProColumns,
+  ProTable,
+} from '@ant-design/pro-components';
+import { Button, ConfigProvider, Modal, message, Space } from 'antd';
 import viVN from 'antd/es/locale/vi_VN';
-import { request } from '@umijs/max';
-import UpdateEventModal, { EventItem } from '../Edit/UpdateEvent_index';
+import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
+import React, { useRef, useState } from 'react';
+import { db } from '../../../../config/firebaseConfig';
+import UpdateEventModal, { type EventItem } from '../Edit/UpdateEvent_index';
 
-const Event: React.FC = () => {
+const EventPage: React.FC = () => {
   const actionRef = useRef<ActionType>(null);
   const [selectedRows, setSelectedRows] = useState<EventItem[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
-  const [editingEvent, setEditingEvent] = useState<EventItem | undefined>(undefined);
+  const [editingEvent, setEditingEvent] = useState<EventItem | undefined>(
+    undefined,
+  );
   const [detailVisible, setDetailVisible] = useState(false);
   const [detailContent, setDetailContent] = useState<string>('');
 
-  // Fetch dữ liệu từ mock API
-  const fetchEvents = async () => {
-    const res = await request('/api/events');
-    return { data: res.data, success: res.success };
+  // Lấy dữ liệu từ Firebase với filter
+  const fetchEvents = async (params?: any) => {
+    try {
+      const snapshot = await getDocs(collection(db, 'SuKien'));
+      let data: EventItem[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data() as any;
+        return {
+          id: docSnap.id,
+          maNoiDung: docSnap.id,
+          tinhTrang: d.TinhTrang || 'Sắp diễn ra',
+          ngayTao: d.ThoiGianBatDauSuKien?.toDate
+            ? d.ThoiGianBatDauSuKien.toDate()
+            : new Date(d.ThoiGianBatDauSuKien),
+          ngayKetThuc: d.ThoiGianKetThucSuKien?.toDate
+            ? d.ThoiGianKetThucSuKien.toDate()
+            : new Date(d.ThoiGianKetThucSuKien),
+          moTa: d.MoTa || '',
+        };
+      });
+
+      // Lọc theo tên sự kiện
+      if (params?.maNoiDung) {
+        data = data.filter((item) =>
+          item.maNoiDung.toLowerCase().includes(params.maNoiDung.toLowerCase()),
+        );
+      }
+
+      // Lọc theo tình trạng
+      if (params?.tinhTrang) {
+        data = data.filter((item) => item.tinhTrang === params.tinhTrang);
+      }
+
+      // Lọc theo thời gian
+      const createdAt: Date | undefined = params?.ngayTao;
+      const expiredAt: Date | undefined = params?.ngayKetThuc;
+
+      if (createdAt && expiredAt) {
+        // Lọc theo khoảng thời gian
+        data = data.filter(
+          (item) => item.ngayTao >= createdAt && item.ngayKetThuc <= expiredAt,
+        );
+      } else if (createdAt) {
+        // Chỉ lọc ngày bắt đầu
+        data = data.filter(
+          (item) => item.ngayTao.toDateString() === createdAt.toDateString(),
+        );
+      } else if (expiredAt) {
+        // Chỉ lọc ngày kết thúc
+        data = data.filter(
+          (item) =>
+            item.ngayKetThuc.toDateString() === expiredAt.toDateString(),
+        );
+      }
+
+      // Sắp xếp theo Thời gian bắt đầu tăng dần
+      data.sort((a, b) => a.ngayTao.getTime() - b.ngayTao.getTime());
+
+      return { data, success: true, total: data.length };
+    } catch (error) {
+      console.error(error);
+      message.error('Lấy dữ liệu sự kiện thất bại!');
+      return { data: [], success: false };
+    }
   };
 
   // Xóa các event đã chọn
@@ -28,46 +93,54 @@ const Event: React.FC = () => {
       okText: 'Xóa',
       cancelText: 'Hủy',
       onOk: async () => {
-        await request('/api/events', { method: 'DELETE', data: { ids: rows.map(r => r.id) } });
-        message.success('Đã xóa thành công!');
-        setSelectedRows([]);
-        actionRef.current?.reload();
+        try {
+          await Promise.all(
+            rows.map((r) => deleteDoc(doc(db, 'SuKien', r.maNoiDung))),
+          );
+          message.success('Đã xóa thành công!');
+          setSelectedRows([]);
+          actionRef.current?.reload();
+        } catch (error) {
+          console.error(error);
+          message.error('Xóa thất bại!');
+        }
       },
     });
   };
 
-  // Xem chi tiết sự kiện
+  // Xem chi tiết mô tả từ file .txt
   const handleDetail = async (record: EventItem) => {
+    if (!record.moTa) {
+      setDetailContent('Sự kiện đang được phát triển');
+      setDetailVisible(true);
+      return;
+    }
     try {
-      // Map mã sự kiện -> file trong public/Event/
-      const fileMap: Record<string, string> = {
-        ND1: '/Event/SuKienTrungThu.txt',
-        ND2: '/Event/SuKienTetNguyenDan.txt',
-        ND3: '/Event/SuKienGiangSinh.txt',
-      };
+      const response = await fetch(`/Event/${record.moTa}`);
+      if (!response.ok) throw new Error('File không tồn tại');
+      const text = await response.text();
 
-      const filePath = fileMap[record.maNoiDung];
-      if (!filePath) throw new Error('Không có file');
-
-      const res = await fetch(filePath);
-      const text = await res.text();
-
-      // Kiểm tra HTML fallback do React SPA trả về khi file không tồn tại
-      if (text.startsWith('<!DOCTYPE html>') || text.includes('<div id="root">')) {
-        throw new Error('File không tồn tại');
+      // Nếu fetch trả về HTML SPA → coi như file không tồn tại
+      if (text.trim().startsWith('<!DOCTYPE html>')) {
+        setDetailContent('Sự kiện đang được phát triển');
+      } else {
+        setDetailContent(text);
       }
-
-      setDetailContent(text);
-    } catch {
-      setDetailContent('Sự kiện đang phát triển');
+    } catch (error) {
+      console.error(error);
+      setDetailContent('Sự kiện đang được phát triển');
     } finally {
       setDetailVisible(true);
     }
   };
 
   const columns: ProColumns<EventItem>[] = [
-    { title: 'Mã nội dung', dataIndex: 'maNoiDung', valueType: 'text' },
-    { title: 'Tên nội dung', dataIndex: 'tenNoiDung', valueType: 'text' },
+    {
+      title: 'Sự kiện',
+      dataIndex: 'maNoiDung',
+      valueType: 'text',
+      fieldProps: { placeholder: 'Tìm sự kiện' },
+    },
     {
       title: 'Tình trạng',
       dataIndex: 'tinhTrang',
@@ -78,12 +151,25 @@ const Event: React.FC = () => {
         'Đã kết thúc': { text: 'Đã kết thúc', status: 'Default' },
       },
     },
-    { title: 'Ngày Tạo', dataIndex: 'ngayTao', valueType: 'dateTime' },
-    { title: 'Ngày Kết Thúc', dataIndex: 'ngayKetThuc', valueType: 'dateTime' },
+    {
+      title: 'Thời gian bắt đầu',
+      dataIndex: 'ngayTao',
+      valueType: 'dateTime',
+      sorter: (a, b) => a.ngayTao.getTime() - b.ngayTao.getTime(),
+      render: (_, r) => r.ngayTao.toLocaleString(),
+    },
+    {
+      title: 'Thời gian kết thúc',
+      dataIndex: 'ngayKetThuc',
+      valueType: 'dateTime',
+      sorter: (a, b) => a.ngayKetThuc.getTime() - b.ngayKetThuc.getTime(),
+      render: (_, r) => r.ngayKetThuc.toLocaleString(),
+    },
     {
       title: 'Mô tả',
       dataIndex: 'moTa',
-      render: (_, record) => <a onClick={() => handleDetail(record)}>Xem chi tiết</a>,
+      search: false,
+      render: (_, r) => <a onClick={() => handleDetail(r)}>Xem chi tiết</a>,
     },
     {
       title: 'Tùy chọn',
@@ -108,35 +194,46 @@ const Event: React.FC = () => {
         headerTitle="Danh sách Sự kiện"
         actionRef={actionRef}
         rowKey="id"
-        search={{ labelWidth: 'auto' }}
-        request={fetchEvents}
         columns={columns}
+        request={fetchEvents}
         pagination={{ pageSize: 5 }}
         rowSelection={{ onChange: (_, rows) => setSelectedRows(rows) }}
+        search={{
+          labelWidth: 'auto',
+          resetText: 'Đặt lại',
+          searchText: 'Tìm kiếm',
+        }} // chỉ tìm kiếm tên sự kiện
         toolBarRender={() => [
           <Space key="toolbar">
-            <Button type="primary" onClick={() => actionRef.current?.reload()}>Làm mới</Button>
-            <Button type="dashed" onClick={() => { setEditingEvent(undefined); setModalVisible(true); }}>Thêm Sự kiện mới</Button>
+            <Button
+              type="primary"
+              onClick={() => {
+                setEditingEvent(undefined);
+                setModalVisible(true);
+              }}
+            >
+              + Thêm Sự kiện mới
+            </Button>
+            {selectedRows.length > 0 && (
+              <Button danger onClick={() => handleDelete(selectedRows)}>
+                Xóa ({selectedRows.length})
+              </Button>
+            )}
           </Space>,
         ]}
       />
-
-      {selectedRows.length > 0 && (
-        <FooterToolbar extra={<div>Đã chọn <a style={{ fontWeight: 600 }}>{selectedRows.length}</a> mục</div>}>
-          <Button danger onClick={() => handleDelete(selectedRows)}>Xóa</Button>
-        </FooterToolbar>
-      )}
-
       <UpdateEventModal
         visible={modalVisible}
         eventData={editingEvent}
         onClose={() => setModalVisible(false)}
-        onUpdate={() => { actionRef.current?.reload(); setEditingEvent(undefined); }}
+        onUpdate={() => {
+          actionRef.current?.reload();
+          setEditingEvent(undefined);
+        }}
       />
-
       <Modal
         visible={detailVisible}
-        title="Chi tiết sự kiện"
+        title="Chi tiết mô tả"
         footer={null}
         onCancel={() => setDetailVisible(false)}
         width={500}
@@ -147,4 +244,4 @@ const Event: React.FC = () => {
   );
 };
 
-export default Event;
+export default EventPage;
