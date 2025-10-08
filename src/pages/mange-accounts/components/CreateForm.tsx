@@ -1,188 +1,161 @@
-import { PlusOutlined } from '@ant-design/icons';
-import {
-  type ActionType,
-  ModalForm,
-  ProFormSelect,
-  ProFormText,
-} from '@ant-design/pro-components';
-import { FormattedMessage, useIntl, useRequest } from '@umijs/max';
+import { ModalForm, ProFormSelect, ProFormText } from '@ant-design/pro-components';
 import { Button, message } from 'antd';
+import { FormattedMessage, terminal } from '@umijs/max';
 import type { FC } from 'react';
-import { addRule } from '@/services/ant-design-pro/api';
+import { setDoc, doc, getDocs, query, where, collection } from 'firebase/firestore';
+import { auth, db } from '../../../../config/firebaseConfig';
 
 interface CreateFormProps {
-  reload?: ActionType['reload'];
+  reload?: () => void;
 }
 
-const CreateForm: FC<CreateFormProps> = (props) => {
-  const { reload } = props;
-
+const CreateForm: FC<CreateFormProps> = ({ reload }) => {
   const [messageApi, contextHolder] = message.useMessage();
-  const intl = useIntl();
 
-  const { run, loading } = useRequest(addRule, {
-    manual: true,
-    onSuccess: () => {
-      messageApi.success('Thêm thành công');
+  // Kiểm tra TenDangNhap đã tồn tại trong Firestore chưa
+  const checkUsernameExists = async (username: string) => {
+    try {
+      const q = query(collection(db, 'TaiKhoanQuanTri'), where('TenDangNhap', '==', username));
+      const snapshot = await getDocs(q);
+      const exists = !snapshot.empty;
+      terminal.log('[CreateForm] Kiểm tra TenDangNhap tồn tại:', username, '→', exists);
+      return exists;
+    } catch (error) {
+      terminal.error('[CreateForm] Lỗi khi kiểm tra TenDangNhap:', error);
+      throw error;
+    }
+  };
+
+  // Gọi API tạo tài khoản Firebase Authentication
+  const createAccount = async (email: string, password: string) => {
+    const apiUrl = 'https://asia-southeast1-tienlenmiennam-d2c29.cloudfunctions.net/api/TaoTaiKhoan';
+    terminal.log('[CreateForm] Gọi API với:', { Email: email, MatKhau: password });
+
+    try {
+      const currentUser = auth.currentUser;
+      const token = currentUser ? await currentUser.getIdToken() : null;
+
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ Email: email, MatKhau: password }),
+      });
+
+      const text = await response.text();
+      terminal.log('[CreateForm] HTTP Status:', response.status, '| Raw Response:', text);
+
+      if (!response.ok) {
+        const lower = text.toLowerCase();
+        if (
+          response.status === 400 ||
+          response.status === 409 ||
+          lower.includes('already') ||
+          lower.includes('exist')
+        ) {
+          throw new Error('Email này đã được đăng ký trong hệ thống.');
+        }
+        throw new Error(`API Error: ${response.statusText} (${response.status})`);
+      }
+
+      const result = JSON.parse(text);
+      terminal.log('[CreateForm] Dữ liệu trả về:', result);
+      return result;
+    } catch (error) {
+      terminal.error('[CreateForm] Lỗi gọi API:', error);
+      throw error;
+    }
+  };
+
+  // Xử lý khi submit form
+  const handleSubmit = async (value: any) => {
+    try {
+      terminal.log('[CreateForm] Form value:', value);
+      const { confirmPassword, ...payload } = value;
+      const { name, password, hoTen, role } = payload;
+      const email = name.includes('@') ? name : `${name}@gmail.com`;
+
+      const exists = await checkUsernameExists(name);
+      if (exists) {
+        messageApi.warning('Tên đăng nhập này đã tồn tại trong hệ thống!');
+        return false;
+      }
+
+      const result = await createAccount(email, password);
+      const userId = result.UserId || result.userId;
+      if (!userId) throw new Error('API không trả về UserId');
+
+      let vaiTro = 'User';
+      let trangThai = true;
+      if (role === 1) vaiTro = 'Admin';
+      else if (role === 2) vaiTro = 'User';
+      else if (role === 0) trangThai = false;
+
+      await setDoc(doc(db, 'TaiKhoanQuanTri', userId), {
+        TenDangNhap: name,
+        HoTen: hoTen,
+        VaiTro: vaiTro,
+        TrangThai: trangThai,
+        NgayTao: new Date(),
+      });
+
+      terminal.log('[CreateForm] Ghi Firestore thành công với ID:', userId);
+      messageApi.success('Tạo tài khoản thành công');
       reload?.();
-    },
-    onError: () => {
-      messageApi.error('Thêm thất bại, vui lòng thử lại!');
-    },
-  });
+      return true;
+    } catch (error: any) {
+      terminal.error('[CreateForm] Lỗi khi thêm tài khoản:', error);
+      messageApi.error(error?.message || 'Không thể tạo tài khoản!');
+      return false;
+    }
+  };
 
   return (
     <>
       {contextHolder}
       <ModalForm
-        title={intl.formatMessage({
-          id: 'pages.manageAccounts.createForm.newaccount',
-          defaultMessage: 'Tạo tài khoản mới',
-        })}
+        title="Tạo tài khoản mới"
         trigger={
-          <Button type="primary" icon={<PlusOutlined />}>
-            <FormattedMessage
-              id="pages.manageAccounts.new"
-              defaultMessage="Thêm mới"
-            />
+          <Button type="primary">
+            <FormattedMessage id="pages.manageAccounts.new" defaultMessage="Thêm mới" />
           </Button>
         }
         width="400px"
         modalProps={{
-          okButtonProps: { loading },
           okText: 'Lưu',
           cancelText: 'Hủy',
+          destroyOnClose: true,
         }}
-        onFinish={async (value) => {
-          // bỏ confirmPassword ra khỏi payload
-          const { confirmPassword, ...payload } = value;
-          await run({ data: payload as API.RuleListItem });
-          return true;
-        }}
+        onFinish={handleSubmit}
       >
-        <ProFormText
-          rules={[
-            {
-              required: true,
-              message: (
-                <FormattedMessage
-                  id="pages.manageAccounts.accountRequired"
-                  defaultMessage="Tên đăng nhập là bắt buộc"
-                />
-              ),
-            },
-          ]}
-          width="md"
-          name="name"
-          label={intl.formatMessage({
-            id: 'pages.manageAccounts.updateForm.ruleName.nameLabel',
-            defaultMessage: 'Tên đăng nhập',
-          })}
-          fieldProps={{
-            placeholder: 'Nhập tên đăng nhập',
-          }}
-        />
-
+        <ProFormText name="name" label="Tên đăng nhập" rules={[{ required: true }]} />
+        <ProFormText name="hoTen" label="Họ tên" rules={[{ required: true }]} />
         <ProFormSelect
-          rules={[
-            {
-              required: true,
-              message: (
-                <FormattedMessage
-                  id="pages.manageAccounts.roleRequired"
-                  defaultMessage="Vai trò là bắt buộc"
-                />
-              ),
-            },
-          ]}
-          width="md"
           name="role"
-          label={intl.formatMessage({
-            id: 'pages.manageAccounts.role',
-            defaultMessage: 'Vai trò',
-          })}
-          fieldProps={{
-            placeholder: 'Chọn vai trò',
-          }}
+          label="Vai trò"
           options={[
             { label: 'Tắt', value: 0 },
             { label: 'Admin', value: 1 },
             { label: 'Nhân viên', value: 2 },
           ]}
+          rules={[{ required: true }]}
         />
-
-        <ProFormText
-          rules={[
-            {
-              required: true,
-              message: (
-                <FormattedMessage
-                  id="pages.manageAccounts.phoneRequired"
-                  defaultMessage="Số điện thoại là bắt buộc"
-                />
-              ),
-            },
-            {
-              pattern: /^[0-9]{9,11}$/,
-              message: 'Số điện thoại không hợp lệ!',
-            },
-          ]}
-          width="md"
-          name="phoneNumber"
-          label={intl.formatMessage({
-            id: 'pages.manageAccounts.sdt',
-            defaultMessage: 'Số điện thoại',
-          })}
-          fieldProps={{
-            placeholder: 'Nhập số điện thoại',
-          }}
-        />
-
-        {/* Thêm mật khẩu */}
+        <ProFormText.Password name="password" label="Mật khẩu" rules={[{ required: true }]} />
         <ProFormText.Password
+          name="confirmPassword"
+          label="Xác nhận mật khẩu"
           rules={[
-            {
-              required: true,
-              message: 'Mật khẩu là bắt buộc',
-            },
-            {
-              min: 6,
-              message: 'Mật khẩu phải có ít nhất 6 ký tự',
-            },
-          ]}
-          width="md"
-          name="password"
-          label="Mật khẩu"
-          fieldProps={{
-            placeholder: 'Nhập mật khẩu',
-            autoComplete: 'new-password',
-          }}
-        />
-
-        <ProFormText.Password
-          rules={[
-            {
-              required: true,
-              message: 'Vui lòng xác nhận mật khẩu',
-            },
+            { required: true },
             ({ getFieldValue }) => ({
               validator(_, value) {
-                if (!value || getFieldValue('password') === value) {
-                  return Promise.resolve();
-                }
-                return Promise.reject(
-                  new Error('Mật khẩu xác nhận không khớp!'),
-                );
+                return !value || getFieldValue('password') === value
+                  ? Promise.resolve()
+                  : Promise.reject(new Error('Mật khẩu xác nhận không khớp!'));
               },
             }),
           ]}
-          width="md"
-          name="confirmPassword"
-          label="Xác nhận mật khẩu"
-          fieldProps={{
-            placeholder: 'Nhập lại mật khẩu',
-            autoComplete: 'new-password',
-          }}
         />
       </ModalForm>
     </>
@@ -190,3 +163,4 @@ const CreateForm: FC<CreateFormProps> = (props) => {
 };
 
 export default CreateForm;
+

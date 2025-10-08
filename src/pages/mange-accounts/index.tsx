@@ -96,7 +96,6 @@ const TableList: React.FC = () => {
 
   const [showDetail, setShowDetail] = useState<boolean>(false);
   const [currentRow, setCurrentRow] = useState<AccountItem>();
-  const [selectedRowsState, setSelectedRows] = useState<AccountItem[]>([]);
 
   const [messageApi, contextHolder] = message.useMessage();
 
@@ -176,29 +175,6 @@ const TableList: React.FC = () => {
   },
 ];
 
-  /**
-   * Xóa tài khoản
-   */
-  const handleRemove = useCallback(async (selectedRows: AccountItem[]) => {
-    if (!selectedRows?.length) {
-      messageApi.warning('Vui lòng chọn mục để xóa');
-      return;
-    }
-
-    try {
-      await Promise.all(
-        selectedRows.map((row) =>
-          deleteDoc(doc(db, "TaiKhoanQuanTri", row.key))
-        )
-      );
-      messageApi.success('Đã xóa thành công');
-      actionRef.current?.reload?.();
-    } catch (error) {
-      messageApi.error('Xóa thất bại');
-      console.error(error);
-    }
-  }, [messageApi]);
-
   return (
     <ConfigProvider locale={viVN}>
       <PageContainer>
@@ -213,36 +189,12 @@ const TableList: React.FC = () => {
             searchText: 'Tìm kiếm',
           }}
           toolBarRender={() => [
-            <CreateForm key="create" reload={actionRef.current?.reload} />,
-          ]}
+  <CreateForm key="create" reload={() => actionRef.current?.reload?.()} />,
+]}
+
           request={rule}
           columns={columns}
-          rowSelection={{
-            onChange: (_, selectedRows) => {
-              setSelectedRows(selectedRows);
-            },
-          }}
         />
-        {selectedRowsState?.length > 0 && (
-          <FooterToolbar
-            extra={
-              <div>
-                Đã chọn <a style={{ fontWeight: 600 }}>{selectedRowsState.length}</a> mục
-              </div>
-            }
-          >
-            <Button
-              type="primary"
-              danger
-              onClick={() => {
-                handleRemove(selectedRowsState);
-              }}
-            >
-              Xóa
-            </Button>
-          </FooterToolbar>
-        )}
-
         <Drawer
           width={600}
           open={showDetail}

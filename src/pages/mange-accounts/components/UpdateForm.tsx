@@ -1,320 +1,171 @@
-import {
-  ProFormSelect,
-  ProFormText,
-  StepsForm,
-} from '@ant-design/pro-components';
-import { FormattedMessage, useIntl, useRequest } from '@umijs/max';
-import { Button, Modal, message } from 'antd';
-import React, { cloneElement, useCallback, useState } from 'react';
-import { updateRule } from '@/services/ant-design-pro/api';
-
-export type FormValueType = {
-  name?: string;
-  role?: number;
-  status?: number;
-  phoneNumber?: string;
-  newPassword?: string;
-  confirmPassword?: string;
-} & Partial<API.RuleListItem>;
+import React, { useState, cloneElement, useCallback } from "react";
+import { ProFormSelect, ProFormText, StepsForm } from "@ant-design/pro-components";
+import { Button, Modal, message, Spin } from "antd";
+import { terminal } from "@umijs/max";
+import { auth, db } from "../../../../config/firebaseConfig";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 
 export type UpdateFormProps = {
   trigger?: React.ReactElement<any>;
   onOk?: () => void;
-  values: Partial<API.RuleListItem>;
+  values: any;
 };
 
-const UpdateForm: React.FC<UpdateFormProps> = (props) => {
-  const { onOk, values, trigger } = props;
-  const intl = useIntl();
-
+const UpdateForm: React.FC<UpdateFormProps> = ({ trigger, onOk, values }) => {
   const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [formData, setFormData] = useState<any>(null);
   const [messageApi, contextHolder] = message.useMessage();
-
-  const { run } = useRequest(updateRule, {
-    manual: true,
-    onSuccess: () => {
-      messageApi.success('Cập nhật thành công');
-      onOk?.();
-    },
-    onError: () => {
-      messageApi.error('Cập nhật thất bại, vui lòng thử lại!');
-    },
-  });
 
   const onCancel = useCallback(() => {
     setOpen(false);
+    setFormData(null);
   }, []);
 
-  const onOpen = useCallback(() => {
-    setOpen(true);
-  }, []);
+  const onOpen = useCallback(async () => {
+    setLoading(true);
+    try {
+      const userRef = doc(db, "TaiKhoanQuanTri", values.key);
+      const snap = await getDoc(userRef);
 
-  const onFinish = useCallback(
-    async (formValues: any) => {
-      await run({ data: { ...values, ...formValues } });
-      onCancel();
-    },
-    [onCancel, run, values],
-  );
+      if (snap.exists()) {
+        const data = snap.data();
+        const newData = {
+          ...values,
+          fullName: data.HoTen || values.fullName,
+          email: data.Email || values.email,
+          phoneNumber: data.SoDT || values.phoneNumber,
+          role: data.VaiTro === "Admin" ? 1 : 2,
+          status: data.TrangThai === true ? 0 : 1,
+        };
+
+        setFormData(newData);
+        setOpen(true);
+      } else {
+        messageApi.warning("Không tìm thấy dữ liệu tài khoản!");
+      }
+    } catch (error) {
+      messageApi.error("Không thể tải dữ liệu tài khoản!");
+      terminal.error(error);
+    } finally {
+      setLoading(false);
+    }
+  }, [values]);
+
+  const handleUpdate = async (formValues: any) => {
+    if (!formData) return;
+
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      messageApi.error("Chưa đăng nhập!");
+      return;
+    }
+
+    let token: string;
+    try {
+      token = await currentUser.getIdToken();
+    } catch {
+      messageApi.error("Lỗi xác thực, vui lòng đăng nhập lại!");
+      return;
+    }
+
+    // --- Firestore update ---
+    const firestoreUpdates: any = {};
+    if (formValues.fullName !== formData.fullName) firestoreUpdates.HoTen = formValues.fullName;
+    if (formValues.email !== formData.email) firestoreUpdates.Email = formValues.email;
+    if (formValues.phoneNumber !== formData.phoneNumber) firestoreUpdates.SoDT = formValues.phoneNumber;
+    if (formValues.role !== formData.role) firestoreUpdates.VaiTro = formValues.role === 1 ? "Admin" : "User";
+    if (formValues.status !== formData.status) firestoreUpdates.TrangThai = formValues.status === 0;
+
+    // --- Lưu mật khẩu mới nếu có ---
+    if (formValues.newPassword && formValues.newPassword.trim() !== "") {
+      firestoreUpdates.Password = formValues.newPassword; // Chỉ lưu demo, sau này gọi API thật
+    }
+
+    if (Object.keys(firestoreUpdates).length > 0) {
+      try {
+        await setDoc(doc(db, "TaiKhoanQuanTri", values.key), firestoreUpdates, { merge: true });
+      } catch {
+        messageApi.error("Không thể cập nhật Firestore!");
+        return;
+      }
+    }
+
+    // --- Call API bật/tắt tài khoản ---
+    if (formValues.status !== formData.status) {
+      const apiUrl =
+        formValues.status === 1
+          ? "https://asia-southeast1-tienlenmiennam-d2c29.cloudfunctions.net/api/TatTaiKhoanQuanTri"
+          : "https://asia-southeast1-tienlenmiennam-d2c29.cloudfunctions.net/api/BatTaiKhoanQuanTri";
+
+      try {
+        await fetch(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ UserId: values.key }),
+        });
+      } catch {}
+    }
+
+    messageApi.success("Cập nhật thành công!");
+    onCancel();
+    onOk?.();
+  };
 
   return (
     <>
       {contextHolder}
-      {trigger
-        ? cloneElement(trigger, {
-            onClick: onOpen,
-          })
-        : null}
-      <StepsForm
-        stepsProps={{
-          size: 'small',
-        }}
-        submitter={{
-          render: (props, dom) => {
-            const { step, onSubmit, onPre } = props;
-            return [
-              // Nút "Quay lại" hiển thị từ step 1 trở đi
-              step > 0 && (
-                <Button key="previous" onClick={() => onPre?.()}>
-                  <FormattedMessage
-                    id="pages.manageAccounts.updateForm.previous"
-                    defaultMessage="Quay lại"
-                  />
-                </Button>
-              ),
-              // Nút "Tiếp theo" hiển thị nếu chưa ở step cuối
-              step < 2 && (
-                <Button
-                  key="next"
-                  type="primary"
-                  onClick={() => props.form?.submit()}
-                >
-                  <FormattedMessage
-                    id="pages.manageAccounts.updateForm.next"
-                    defaultMessage="Tiếp theo"
-                  />
-                </Button>
-              ),
-              // Nút "Cập nhật" chỉ hiển thị ở bước cuối
-              step === 2 && (
-                <Button
-                  key="submit"
-                  type="primary"
-                  onClick={() => onSubmit?.()}
-                >
-                  <FormattedMessage
-                    id="pages.manageAccounts.updateForm.submit"
-                    defaultMessage="Cập nhật"
-                  />
-                </Button>
-              ),
-              // Nút "Hủy" hiển thị ở tất cả step
-              <Button key="cancel" onClick={onCancel}>
-                <FormattedMessage
-                  id="pages.manageAccounts.updateForm.cancel"
-                  defaultMessage="Hủy"
-                />
-              </Button>,
-            ];
-          },
-        }}
-        stepsFormRender={(dom, submitter) => {
-          return (
-            <Modal
-              width={640}
-              styles={{
-                body: {
-                  padding: '32px 40px 48px',
+      {trigger ? cloneElement(trigger, { onClick: onOpen }) : null}
+
+      {formData && (
+        <Modal
+          width={640}
+          destroyOnClose
+          open={open}
+          title="Cập nhật tài khoản"
+          onCancel={onCancel}
+          footer={null}
+          bodyStyle={{ padding: "32px 40px 48px" }}
+        >
+          <Spin spinning={loading}>
+            <StepsForm
+              onFinish={handleUpdate}
+              stepsProps={{ size: "small" }}
+              submitter={{
+                render: (props) => {
+                  const { step, onPre, onSubmit } = props;
+                  return [
+                    step > 0 && <Button key="prev" onClick={() => onPre?.()}>Quay lại</Button>,
+                    step < 1 && <Button key="next" type="primary" onClick={() => props.form?.submit()}>Tiếp theo</Button>,
+                    step === 1 && <Button key="submit" type="primary" onClick={() => onSubmit?.()}>Cập nhật</Button>,
+                    <Button key="cancel" onClick={onCancel}>Hủy</Button>,
+                  ];
                 },
               }}
-              destroyOnClose
-              title={intl.formatMessage({
-                id: 'pages.manageAccounts.updateForm.title',
-                defaultMessage: 'Cập nhật tài khoản',
-              })}
-              open={open}
-              footer={submitter}
-              onCancel={onCancel}
             >
-              {dom}
-            </Modal>
-          );
-        }}
-        onFinish={onFinish}
-      >
-        {/* Step 1: Thông tin cơ bản */}
-        <StepsForm.StepForm
-          initialValues={values}
-          title={intl.formatMessage({
-            id: 'pages.manageAccounts.updateForm.basicConfig',
-            defaultMessage: 'Thông tin cơ bản',
-          })}
-        >
-          <ProFormText
-            name="name"
-            label={intl.formatMessage({
-              id: 'pages.manageAccounts.updateForm.ruleName.nameLabel',
-              defaultMessage: 'Tên đăng nhập',
-            })}
-            placeholder="Nhập tên đăng nhập"
-            width="md"
-            rules={[
-              {
-                required: true,
-                message: (
-                  <FormattedMessage
-                    id="pages.manageAccounts.updateForm.ruleName.nameRules"
-                    defaultMessage="Vui lòng nhập tên đăng nhập!"
-                  />
-                ),
-              },
-            ]}
-          />
-          <ProFormText
-            name="phoneNumber"
-            label={intl.formatMessage({
-              id: 'pages.manageAccounts.sdt',
-              defaultMessage: 'Số điện thoại',
-            })}
-            width="md"
-            placeholder="Nhập số điện thoại"
-            rules={[
-              {
-                required: true,
-                message: (
-                  <FormattedMessage
-                    id="pages.manageAccounts.enterPhone"
-                    defaultMessage="Vui lòng nhập số điện thoại!"
-                  />
-                ),
-              },
-              {
-                pattern: /^[0-9]{9,11}$/,
-                message: 'Số điện thoại không hợp lệ!',
-              },
-            ]}
-          />
-        </StepsForm.StepForm>
+              {/* Step 1 */}
+              <StepsForm.StepForm title="Thông tin cơ bản" initialValues={formData}>
+                <ProFormText name="fullName" label="Họ và tên" width="md" rules={[{ required: true }]} />
+                <ProFormText name="email" label="Email" width="md" rules={[{ type: "email" }]} />
+                <ProFormText name="phoneNumber" label="Số điện thoại" width="md" rules={[{ pattern: /^[0-9]{9,11}$/ }]} />
+              </StepsForm.StepForm>
 
-        {/* Step 2: Vai trò & trạng thái */}
-        <StepsForm.StepForm
-          initialValues={values}
-          title={intl.formatMessage({
-            id: 'pages.manageAccounts.updateForm.roleConfig',
-            defaultMessage: 'Cấu hình vai trò và trạng thái',
-          })}
-        >
-          <ProFormSelect
-            name="role"
-            width="md"
-            placeholder="Chọn vai trò"
-            label={intl.formatMessage({
-              id: 'pages.manageAccounts.role',
-              defaultMessage: 'Vai trò',
-            })}
-            options={[
-              { label: 'Tắt', value: 0 },
-              { label: 'Admin', value: 1 },
-              { label: 'Nhân viên', value: 2 },
-            ]}
-            rules={[
-              {
-                required: true,
-                message: (
-                  <FormattedMessage
-                    id="pages.manageAccounts.role.rules"
-                    defaultMessage="Vui lòng chọn vai trò!"
-                  />
-                ),
-              },
-            ]}
-          />
-          <ProFormSelect
-            name="status"
-            width="md"
-            placeholder="Chọn trạng thái"
-            label={intl.formatMessage({
-              id: 'pages.manageAccounts.titleStatus',
-              defaultMessage: 'Trạng thái',
-            })}
-            valueEnum={{
-              0: 'Đang hoạt động',
-              1: 'Tắt hoạt động',
-            }}
-            rules={[
-              {
-                required: true,
-                message: (
-                  <FormattedMessage
-                    id="pages.manageAccounts.status.rules"
-                    defaultMessage="Vui lòng chọn trạng thái!"
-                  />
-                ),
-              },
-            ]}
-          />
-        </StepsForm.StepForm>
-
-        {/* Step 3: Mật khẩu */}
-        {/* Step 3: Mật khẩu */}
-<StepsForm.StepForm
-  title={intl.formatMessage({
-    id: 'pages.manageAccounts.updateForm.passwordConfig',
-    defaultMessage: 'Cập nhật mật khẩu',
-  })}
->
-  <ProFormText.Password
-    name="newPassword"
-    label={intl.formatMessage({
-      id: 'pages.manageAccounts.newPassword',
-      defaultMessage: 'Mật khẩu mới',
-    })}
-    placeholder="Nhập mật khẩu mới"
-    width="md"
-    rules={[
-      {
-        min: 6,
-        message: 'Mật khẩu phải có ít nhất 6 ký tự!',
-      },
-    ]}
-    fieldProps={{
-      autoComplete: 'new-password',
-    }}
-  />
-  <ProFormText.Password
-    name="confirmPassword"
-    label={intl.formatMessage({
-      id: 'pages.manageAccounts.confirmPassword',
-      defaultMessage: 'Xác nhận mật khẩu',
-    })}
-    placeholder="Nhập lại mật khẩu mới"
-    width="md"
-    rules={[
-      ({ getFieldValue }) => ({
-        validator(_, value) {
-          const newPassword = getFieldValue('newPassword');
-          if (!newPassword && !value) {
-            return Promise.resolve(); // Nếu không nhập gì thì cho qua
-          }
-          if (newPassword === value) {
-            return Promise.resolve();
-          }
-          return Promise.reject(
-            new Error('Mật khẩu xác nhận không khớp!'),
-          );
-        },
-      }),
-    ]}
-    fieldProps={{
-      autoComplete: 'new-password',
-    }}
-  />
-  <div style={{ fontSize: 12, color: '#888', marginTop: 8 }}>
-    Nếu để trống, mật khẩu sẽ không thay đổi.
-  </div>
-</StepsForm.StepForm>
-
-      </StepsForm>
+              {/* Step 2 */}
+              <StepsForm.StepForm title="Vai trò, trạng thái & mật khẩu" initialValues={formData}>
+                <ProFormSelect name="role" label="Vai trò" width="md" options={[{ label: "Admin", value: 1 }, { label: "Nhân viên", value: 2 }]} />
+                <ProFormSelect name="status" label="Trạng thái" width="md" options={[{ label: "Đang hoạt động", value: 0 }, { label: "Tắt hoạt động", value: 1 }]} />
+                <ProFormText
+                  name="newPassword"
+                  label="Mật khẩu mới"
+                  width="md"
+                  placeholder="Nhập mật khẩu mới (không bắt buộc)"
+                  fieldProps={{ type: 'password' }}
+                />
+              </StepsForm.StepForm>
+            </StepsForm>
+          </Spin>
+        </Modal>
+      )}
     </>
   );
 };

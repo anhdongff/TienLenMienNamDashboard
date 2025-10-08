@@ -244,7 +244,7 @@ const SettingsPage = () => {
 
   return (
     <div style={{ width: '100%', padding: '24px' }}>
-      <h2>Cài Đặt</h2>
+      <h2>Cài đặt</h2>
       <Tabs defaultActiveKey="personal" items={items} />
     </div>
   );
