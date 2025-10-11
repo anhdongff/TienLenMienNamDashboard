@@ -77,21 +77,48 @@ const UpdateForm: React.FC<UpdateFormProps> = ({ trigger, onOk, values }) => {
     if (formValues.role !== formData.role) firestoreUpdates.VaiTro = formValues.role === 1 ? "Admin" : "User";
     if (formValues.status !== formData.status) firestoreUpdates.TrangThai = formValues.status === 0;
 
-    // --- Lưu mật khẩu mới nếu có ---
-    if (formValues.newPassword && formValues.newPassword.trim() !== "") {
-      firestoreUpdates.Password = formValues.newPassword; // Chỉ lưu demo, sau này gọi API thật
-    }
-
+    // --- Cập nhật thông tin tài khoản trong Firestore ---
     if (Object.keys(firestoreUpdates).length > 0) {
       try {
         await setDoc(doc(db, "TaiKhoanQuanTri", values.key), firestoreUpdates, { merge: true });
+        terminal.log("[UpdateForm] ✅ Đã cập nhật Firestore:", firestoreUpdates);
       } catch {
         messageApi.error("Không thể cập nhật Firestore!");
         return;
       }
     }
 
-    // --- Call API bật/tắt tài khoản ---
+    // --- Gọi API đổi mật khẩu (nếu có nhập) ---
+    if (formValues.newPassword && formValues.newPassword.trim() !== "") {
+      const changePassUrl =
+        "https://asia-southeast1-tienlenmiennam-d2c29.cloudfunctions.net/api/DoiMatKhauTaiKhoanQuanTri";
+
+      try {
+        const res = await fetch(changePassUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            MatKhauMoi: formValues.newPassword,
+            UserId: values.key,
+          }),
+        });
+
+        const result = await res.json();
+        if (res.ok && result.message === "Đổi mật khẩu thành công") {
+          messageApi.success("✅ Đổi mật khẩu thành công!");
+        } else {
+          messageApi.error(`❌ ${result.loi || "Đổi mật khẩu thất bại!"}`);
+        }
+      } catch (err) {
+        terminal.error("[UpdateForm] ❌ Lỗi gọi API đổi mật khẩu:", err);
+        messageApi.error("Không thể kết nối API đổi mật khẩu!");
+      }
+    }
+
+    // --- Gọi API bật/tắt tài khoản nếu thay đổi ---
     if (formValues.status !== formData.status) {
       const apiUrl =
         formValues.status === 1
@@ -101,13 +128,18 @@ const UpdateForm: React.FC<UpdateFormProps> = ({ trigger, onOk, values }) => {
       try {
         await fetch(apiUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
           body: JSON.stringify({ UserId: values.key }),
         });
-      } catch {}
+      } catch (err) {
+        terminal.error("[UpdateForm] ❌ Lỗi bật/tắt tài khoản:", err);
+      }
     }
 
-    messageApi.success("Cập nhật thành công!");
+    messageApi.success("Cập nhật thông tin thành công!");
     onCancel();
     onOk?.();
   };
@@ -135,31 +167,78 @@ const UpdateForm: React.FC<UpdateFormProps> = ({ trigger, onOk, values }) => {
                 render: (props) => {
                   const { step, onPre, onSubmit } = props;
                   return [
-                    step > 0 && <Button key="prev" onClick={() => onPre?.()}>Quay lại</Button>,
-                    step < 1 && <Button key="next" type="primary" onClick={() => props.form?.submit()}>Tiếp theo</Button>,
-                    step === 1 && <Button key="submit" type="primary" onClick={() => onSubmit?.()}>Cập nhật</Button>,
-                    <Button key="cancel" onClick={onCancel}>Hủy</Button>,
+                    step > 0 && (
+                      <Button key="prev" onClick={() => onPre?.()}>
+                        Quay lại
+                      </Button>
+                    ),
+                    step < 1 && (
+                      <Button key="next" type="primary" onClick={() => props.form?.submit()}>
+                        Tiếp theo
+                      </Button>
+                    ),
+                    step === 1 && (
+                      <Button key="submit" type="primary" onClick={() => onSubmit?.()}>
+                        Cập nhật
+                      </Button>
+                    ),
+                    <Button key="cancel" onClick={onCancel}>
+                      Hủy
+                    </Button>,
                   ];
                 },
               }}
             >
               {/* Step 1 */}
               <StepsForm.StepForm title="Thông tin cơ bản" initialValues={formData}>
-                <ProFormText name="fullName" label="Họ và tên" width="md" rules={[{ required: true }]} />
-                <ProFormText name="email" label="Email" width="md" rules={[{ type: "email" }]} />
-                <ProFormText name="phoneNumber" label="Số điện thoại" width="md" rules={[{ pattern: /^[0-9]{9,11}$/ }]} />
+                <ProFormText
+                  name="fullName"
+                  label="Họ và tên"
+                  width="md"
+                  rules={[{ required: true, message: "Vui lòng nhập họ tên!" }]}
+                />
+                <ProFormText
+                  name="email"
+                  label="Email"
+                  width="md"
+                  rules={[{ type: "email", message: "Email không hợp lệ!" }]}
+                />
+                <ProFormText
+                  name="phoneNumber"
+                  label="Số điện thoại"
+                  width="md"
+                  rules={[{ pattern: /^[0-9]{9,11}$/, message: "Số điện thoại không hợp lệ!" }]}
+                />
               </StepsForm.StepForm>
 
               {/* Step 2 */}
               <StepsForm.StepForm title="Vai trò, trạng thái & mật khẩu" initialValues={formData}>
-                <ProFormSelect name="role" label="Vai trò" width="md" options={[{ label: "Admin", value: 1 }, { label: "Nhân viên", value: 2 }]} />
-                <ProFormSelect name="status" label="Trạng thái" width="md" options={[{ label: "Đang hoạt động", value: 0 }, { label: "Tắt hoạt động", value: 1 }]} />
+                <ProFormSelect
+                  name="role"
+                  label="Vai trò"
+                  width="md"
+                  options={[
+                    { label: "Admin", value: 1 },
+                    { label: "Nhân viên", value: 2 },
+                  ]}
+                  rules={[{ required: true, message: "Vui lòng chọn vai trò!" }]}
+                />
+                <ProFormSelect
+                  name="status"
+                  label="Trạng thái"
+                  width="md"
+                  options={[
+                    { label: "Đang hoạt động", value: 0 },
+                    { label: "Tắt hoạt động", value: 1 },
+                  ]}
+                  rules={[{ required: true, message: "Vui lòng chọn trạng thái!" }]}
+                />
                 <ProFormText
                   name="newPassword"
                   label="Mật khẩu mới"
                   width="md"
                   placeholder="Nhập mật khẩu mới (không bắt buộc)"
-                  fieldProps={{ type: 'password' }}
+                  fieldProps={{ type: "password" }}
                 />
               </StepsForm.StepForm>
             </StepsForm>
