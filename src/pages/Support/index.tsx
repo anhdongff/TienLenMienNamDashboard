@@ -3,20 +3,37 @@ import {
   type ProColumns,
   ProTable,
 } from '@ant-design/pro-components';
-import { Button, ConfigProvider, Modal, message, Space } from 'antd';
+import {
+  Button,
+  ConfigProvider,
+  Modal,
+  message,
+  Space,
+  Form,
+  Input,
+} from 'antd';
 import viVN from 'antd/es/locale/vi_VN';
-import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
-import React, { useRef, useState } from 'react';
+import { collection, doc, getDocs, updateDoc, serverTimestamp } from 'firebase/firestore';
+import React, { useRef, useState, useEffect } from 'react';
 import { db } from '../../../config/firebaseConfig';
-import UpdateSupportModal, { type SupportItem } from './UpdateSupport_index';
+
+// Kiểu dữ liệu
+export type SupportItem = {
+  id: string;
+  tenDangNhap: string;
+  tieuDe: string;
+  noiDung: string;
+  thoiGianTao: Date;
+  phanHoi: string;
+  thoiGianPhanHoi?: Date | null;
+  trangThai: number;
+};
 
 const SupportPage: React.FC = () => {
   const actionRef = useRef<ActionType>(null);
   const [modalVisible, setModalVisible] = useState(false);
-  const [editingSupport, setEditingSupport] = useState<SupportItem | undefined>(
-    undefined,
-  );
-  const [selectedRows, setSelectedRows] = useState<SupportItem[]>([]);
+  const [editingSupport, setEditingSupport] = useState<SupportItem | undefined>(undefined);
+  const [form] = Form.useForm();
 
   // Lấy dữ liệu từ Firebase
   const fetchSupports = async (params?: any) => {
@@ -26,48 +43,44 @@ const SupportPage: React.FC = () => {
         const d = docSnap.data() as any;
         return {
           id: docSnap.id,
-          nguoiChoi: d.NguoiChoi,
-          loaiYeuCau: d.LoaiYeuCau,
-          trangThai: d.TrangThai,
-          thoiGianYeuCau: d.ThoiGianYeuCau?.toDate
-            ? d.ThoiGianYeuCau.toDate()
-            : new Date(d.ThoiGianYeuCau),
+          tenDangNhap: d.TenDangNhap || '',
+          tieuDe: d.TieuDe || (d.NoiDung ? d.NoiDung.split(' ').slice(0, 3).join(' ') + '...' : ''),
+          noiDung: d.NoiDung || '',
+          thoiGianTao: d.ThoiGianTao?.toDate ? d.ThoiGianTao.toDate() : new Date(d.ThoiGianTao),
+          phanHoi: d.PhanHoi || '',
+          thoiGianPhanHoi: d.ThoiGianPhanHoi?.toDate ? d.ThoiGianPhanHoi.toDate() : d.ThoiGianPhanHoi ? new Date(d.ThoiGianPhanHoi) : null,
+          trangThai: d.TrangThai ?? (d.PhanHoi && d.PhanHoi.trim() !== '' ? 2 : 1),
         };
       });
 
-      // Tìm kiếm Mã yêu cầu
-      if (params?.id) {
-        const search = params.id.toLowerCase();
-        data = data.filter((item) => item.id.toLowerCase().includes(search));
+      // --- Bộ lọc tìm kiếm ---
+      if (params?.tenDangNhap) {
+        data = data.filter((item) => item.tenDangNhap.toLowerCase().includes(params.tenDangNhap.toLowerCase()));
       }
 
-      // Tìm kiếm Người chơi
-      if (params?.nguoiChoi) {
-        const search = params.nguoiChoi.toLowerCase();
-        data = data.filter((item) =>
-          item.nguoiChoi.toLowerCase().includes(search),
-        );
+      if (params?.tieuDe) {
+        data = data.filter((item) => item.tieuDe.toLowerCase().includes(params.tieuDe.toLowerCase()));
       }
 
-      // Tìm kiếm Loại yêu cầu
-      if (params?.loaiYeuCau) {
-        data = data.filter((item) => item.loaiYeuCau === params.loaiYeuCau);
+      if (params?.trangThai !== undefined && params.trangThai !== '') {
+        data = data.filter((item) => item.trangThai === Number(params.trangThai));
       }
 
-      // Tìm kiếm Trạng thái
-      if (params?.trangThai) {
-        data = data.filter((item) => item.trangThai === params.trangThai);
-      }
-
-      // Tìm kiếm Thời gian yêu cầu (chỉ đúng ngày)
-      if (params?.thoiGianYeuCau) {
-        const searchDate = new Date(params.thoiGianYeuCau);
+      // Lọc theo thời gian tạo
+      const createdAt: Date | undefined = params?.thoiGianTao;
+      if (createdAt) {
         data = data.filter(
-          (item) =>
-            item.thoiGianYeuCau.toDateString() === searchDate.toDateString(),
-        );
+      (item) => item.thoiGianTao.toDateString() === new Date(createdAt).toDateString(),
+      );
       }
 
+      // Lọc theo thời gian phản hồi
+      const repliedAt: Date | undefined = params?.thoiGianPhanHoi;
+      if (repliedAt) {
+        data = data.filter(
+      (item) => item.thoiGianPhanHoi && item.thoiGianPhanHoi.toDateString() === new Date(repliedAt).toDateString(),
+      );
+      }
       return { data, success: true, total: data.length };
     } catch (error) {
       console.error(error);
@@ -76,132 +89,184 @@ const SupportPage: React.FC = () => {
     }
   };
 
-  // Xóa nhiều yêu cầu
-  const handleDelete = async () => {
-    if (!selectedRows.length) return;
-    Modal.confirm({
-      title: 'Xác nhận xóa',
-      content: `Bạn có chắc muốn xóa ${selectedRows.length} yêu cầu đã chọn không?`,
-      okText: 'Xóa',
-      cancelText: 'Hủy',
-      onOk: async () => {
-        try {
-          await Promise.all(
-            selectedRows.map((r) =>
-              deleteDoc(doc(db, 'ChamSocKhachHang', r.id)),
-            ),
-          );
-          message.success('Xóa thành công!');
-          setSelectedRows([]);
-          actionRef.current?.reload();
-        } catch (error) {
-          console.error(error);
-          message.error('Xóa thất bại!');
-        }
-      },
-    });
+  // Khi mở modal xử lý
+  useEffect(() => {
+    if (editingSupport) {
+      form.setFieldsValue({ phanHoi: editingSupport.phanHoi || '' });
+    } else {
+      form.resetFields();
+    }
+  }, [editingSupport, form]);
+
+  // Gửi phản hồi
+  const handleSubmit = async (trangThai?: number) => {
+    try {
+      const values = await form.validateFields();
+      if (!editingSupport) return;
+
+      const phanHoi = values.phanHoi?.trim() || '';
+      let newTrangThai = 1; // mặc định: đang chờ xử lý
+      if (trangThai === 0) newTrangThai = 0; // hủy
+      else if (phanHoi !== '') newTrangThai = 2; // có phản hồi => đã xử lý xong
+
+      await updateDoc(doc(db, 'ChamSocKhachHang', editingSupport.id), {
+        PhanHoi: phanHoi,
+        ThoiGianPhanHoi: serverTimestamp(),
+        TrangThai: newTrangThai,
+      });
+
+      if (newTrangThai === 2) message.success('Đã gửi phản hồi đến người chơi!');
+      else if (newTrangThai === 0) message.warning('Yêu cầu đã bị hủy!');
+      else message.info('Phản hồi trống — yêu cầu vẫn đang chờ xử lý.');
+
+      setModalVisible(false);
+      setEditingSupport(undefined);
+      actionRef.current?.reload();
+    } catch (error) {
+      console.error(error);
+      message.error('Thao tác thất bại!');
+    }
   };
 
+  // --- Cấu hình cột ProTable ---
   const columns: ProColumns<SupportItem>[] = [
     {
-      title: 'Mã Yêu cầu',
-      dataIndex: 'id',
+      title: 'Tên đăng nhập',
+      dataIndex: 'tenDangNhap',
       valueType: 'text',
-      fieldProps: { placeholder: 'Tìm mã' },
+      fieldProps: { placeholder: 'Tìm tên đăng nhập' },
     },
     {
-      title: 'Người chơi',
-      dataIndex: 'nguoiChoi',
+      title: 'Tiêu đề',
+      dataIndex: 'tieuDe',
       valueType: 'text',
-      fieldProps: { placeholder: 'Tìm người chơi' },
+      fieldProps: { placeholder: 'Tìm tiêu đề' },
     },
     {
-      title: 'Loại yêu cầu',
-      dataIndex: 'loaiYeuCau',
-      valueType: 'select',
-      valueEnum: {
-        'Lỗi Game': { text: 'Lỗi Game' },
-        'Nạp thẻ': { text: 'Nạp thẻ' },
-        'Tài Khoản': { text: 'Tài Khoản' },
+      title: 'Nội dung',
+      dataIndex: 'noiDung',
+      render: (_, record) => (
+        <a
+          onClick={() =>
+            Modal.info({
+              title: 'Chi tiết nội dung',
+              width: 600,
+              style: { top: 100 },
+              content: (
+                <div
+                  style={{
+                    whiteSpace: 'pre-line',
+                    maxHeight: '400px',
+                    overflowY: 'auto',
+                    padding: '12px 16px',
+                    backgroundColor: '#fafafa',
+                    borderRadius: '8px',
+                    border: '1px solid #f0f0f0',
+                    fontSize: '14px',
+                    lineHeight: '1.6',
+                  }}
+                >
+                  {record.noiDung}
+                </div>
+              ),
+              okText: 'Đóng',
+            })
+          }
+        >
+          Xem chi tiết
+        </a>
+      ),
+      search: false,
+    },
+    {
+      title: 'Thời gian tạo',
+      dataIndex: 'thoiGianTao',
+      valueType: 'date',
+      sorter: (a, b) => a.thoiGianTao.getTime() - b.thoiGianTao.getTime(),
+      render: (_, r) => r.thoiGianTao?.toLocaleString?.() || '',
+    },
+    {
+      title: 'Phản hồi',
+      dataIndex: 'phanHoi',
+      render: (_, record) => (
+        <a
+          onClick={() => {
+            setEditingSupport(record);
+            setModalVisible(true);
+          }}
+        >
+          Xử lý yêu cầu
+        </a>
+      ),
+      search: false,
+    },
+    {
+      title: 'Thời gian phản hồi',
+      dataIndex: 'thoiGianPhanHoi',
+      valueType: 'date',
+      sorter: (a, b) => {
+        const ta = a.thoiGianPhanHoi ? a.thoiGianPhanHoi.getTime() : 0;
+        const tb = b.thoiGianPhanHoi ? b.thoiGianPhanHoi.getTime() : 0;
+        return ta - tb;
       },
-      fieldProps: { placeholder: 'Chọn loại yêu cầu' },
-    },
-    {
-      title: 'Thời gian yêu cầu',
-      dataIndex: 'thoiGianYeuCau',
-      valueType: 'dateTime',
-      fieldProps: { placeholder: 'Chọn ngày' },
-      sorter: (a, b) => a.thoiGianYeuCau.getTime() - b.thoiGianYeuCau.getTime(),
-      render: (_, r) => r.thoiGianYeuCau.toLocaleString(),
+      render: (_, r) => (r.thoiGianPhanHoi ? r.thoiGianPhanHoi.toLocaleString() : '—'),
     },
     {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
       valueType: 'select',
       valueEnum: {
-        'Chờ xử lý': { text: 'Chờ xử lý', status: 'Default' },
-        'Đang xử lý': { text: 'Đang xử lý', status: 'Processing' },
-        'Đã xử lý': { text: 'Đã xử lý', status: 'Success' },
+        1: { text: 'Đang chờ xử lý', status: 'Default' },
+        2: { text: 'Đã xử lý xong', status: 'Success' },
+        0: { text: 'Đã hủy', status: 'Error' },
       },
-      fieldProps: { placeholder: 'Chọn trạng thái' },
-    },
-    {
-      title: 'Tùy chọn',
-      valueType: 'option',
-      render: (_, record) => [
-        <a
-          key="edit"
-          onClick={() => {
-            setEditingSupport(record);
-            setModalVisible(true);
-          }}
-        >
-          Chỉnh sửa
-        </a>,
-      ],
     },
   ];
 
   return (
     <ConfigProvider locale={viVN}>
       <ProTable<SupportItem>
-        headerTitle="Danh sách Yêu cầu hỗ trợ"
+        headerTitle="Chăm Sóc Khách Hàng"
         actionRef={actionRef}
         rowKey="id"
         columns={columns}
-        rowSelection={{ onChange: (_, rows) => setSelectedRows(rows) }}
-        search={{
-          labelWidth: 'auto',
-          resetText: 'Đặt lại',
-          searchText: 'Tìm kiếm',
-        }}
+        search={{ labelWidth: 'auto', resetText: 'Đặt lại', searchText: 'Tìm kiếm' }}
         request={fetchSupports}
         pagination={{ pageSize: 5 }}
         toolBarRender={() => [
-          <Space key="toolbar">
-            <Button type="primary" onClick={() => actionRef.current?.reload()}>
-              Làm mới
-            </Button>
-            {selectedRows.length > 0 && (
-              <Button danger onClick={handleDelete}>
-                Xóa ({selectedRows.length})
-              </Button>
-            )}
-          </Space>,
+          <Button key="reload" type="primary" onClick={() => actionRef.current?.reload()}>
+            Làm mới
+          </Button>,
         ]}
       />
 
-      <UpdateSupportModal
-        visible={modalVisible}
-        supportData={editingSupport}
-        onClose={() => setModalVisible(false)}
-        onUpdate={() => {
-          setEditingSupport(undefined);
-          actionRef.current?.reload();
-        }}
-      />
+      {/* Modal xử lý yêu cầu khách hàng */}
+      <Modal
+        title="Xử lý yêu cầu khách hàng"
+        open={modalVisible}
+        onCancel={() => setModalVisible(false)}
+        footer={null}
+        width={600}
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item label="Nội dung phản hồi" name="phanHoi">
+            <Input.TextArea rows={4} placeholder="Nhập phản hồi gửi đến người chơi..." />
+          </Form.Item>
+
+          <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button onClick={() => setModalVisible(false)}>Thoát</Button>
+            <Button danger onClick={() => handleSubmit(0)}>
+              Hủy yêu cầu
+            </Button>
+            <Button type="primary" onClick={() => handleSubmit(2)}>
+              Gửi phản hồi
+            </Button>
+          </Space>
+        </Form>
+      </Modal>
     </ConfigProvider>
   );
 };
 
 export default SupportPage;
+
