@@ -66,7 +66,7 @@ export default [
       },
     ],
   },
-
+  
   {
     path: '/admin',
     name: 'admin',

@@ -14,7 +14,6 @@ import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import React, { useEffect } from 'react';
 import { db } from '../../../../config/firebaseConfig';
 
-// Định nghĩa kiểu dữ liệu Giftcode
 export type Giftcode = {
   id: string;
   code: string;
@@ -40,7 +39,7 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
   onUpdate,
 }) => {
   const [form] = Form.useForm();
-  // Khi giftcodeData thay đổi (chỉnh sửa hoặc thêm mới) → set giá trị vào form
+
   useEffect(() => {
     if (giftcodeData) {
       form.setFieldsValue({
@@ -58,26 +57,28 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
     }
   }, [giftcodeData, form]);
 
-  // Xử lý khi nhấn Lưu
   const handleSubmit = async () => {
     try {
       const values = await form.validateFields();
-      const createdAtDate = values.createdAt.toDate();
+
+      const createdAtDate = giftcodeData
+        ? values.createdAt.toDate()
+        : new Date();
+
       const expiredAtDate = values.expiredAt.toDate();
-      const activatedAtDate = values.activatedAt
-        ? values.activatedAt.toDate()
-        : null;
+      const activatedAtDate = values.activatedAt.toDate();
 
       if (createdAtDate > expiredAtDate) {
-        message.error('Ngày kết thúc phải sau ngày tạo!');
+        message.error('Thời gian kết thúc phải sau thời gian tạo!');
         return;
       }
+
       if (
-        activatedAtDate &&
-        (activatedAtDate < createdAtDate || activatedAtDate > expiredAtDate)
+        activatedAtDate < createdAtDate ||
+        activatedAtDate > expiredAtDate
       ) {
         message.error(
-          'Ngày kích hoạt phải nằm giữa ngày tạo và ngày kết thúc!',
+          'Thời gian kích hoạt cần nằm trong khoảng từ thời gian tạo đến thời gian kết thúc!',
         );
         return;
       }
@@ -86,7 +87,7 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
         Tien: values.amount,
         SoLuongConLai: values.quantity,
         ThoiGianTao: createdAtDate,
-        ThoiGianKichHoat: activatedAtDate || null,
+        ThoiGianKichHoat: activatedAtDate,
         ThoiGianKetThuc: expiredAtDate,
       };
 
@@ -115,18 +116,18 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
       message.error('Lưu Giftcode thất bại!');
     }
   };
-  // Giao diện form trong modal
+
   return (
     <Modal
       title={giftcodeData ? 'Chỉnh sửa Giftcode' : 'Thêm Giftcode'}
-      visible={visible}
+      open={visible}
       onCancel={onClose}
       footer={null}
       width={700}
     >
       <Form form={form} layout="vertical">
-        <Row gutter={16}>
-          {!giftcodeData && (
+        {!giftcodeData && (
+          <Row gutter={16}>
             <Col span={12}>
               <Form.Item
                 label="Mã Giftcode"
@@ -138,7 +139,10 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
                 <Input placeholder="Nhập mã giftcode" />
               </Form.Item>
             </Col>
-          )}
+          </Row>
+        )}
+
+        <Row gutter={16}>
           <Col span={12}>
             <Form.Item
               label="Số tiền"
@@ -148,9 +152,6 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
               <InputNumber min={0} style={{ width: '100%' }} />
             </Form.Item>
           </Col>
-        </Row>
-
-        <Row gutter={16}>
           <Col span={12}>
             <Form.Item
               label="Số lượng"
@@ -160,39 +161,46 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
               <InputNumber min={0} style={{ width: '100%' }} />
             </Form.Item>
           </Col>
-          <Col span={12}>
-            <Form.Item
-              label="Ngày tạo"
-              name="createdAt"
-              rules={[{ required: true, message: 'Vui lòng chọn ngày tạo!' }]}
-            >
-              <DatePicker showTime style={{ width: '100%' }} />
-            </Form.Item>
-          </Col>
         </Row>
 
         <Row gutter={16}>
           <Col span={12}>
-            <Form.Item label="Ngày kích hoạt" name="activatedAt">
+            <Form.Item
+              label="Thời gian kích hoạt"
+              name="activatedAt"
+              rules={[
+                { required: true, message: 'Vui lòng chọn thời gian kích hoạt!' },
+              ]}
+            >
               <DatePicker
                 showTime
                 style={{ width: '100%' }}
-                placeholder="Chọn ngày kích hoạt "
+                placeholder="Chọn thời gian kích hoạt"
               />
             </Form.Item>
           </Col>
           <Col span={12}>
             <Form.Item
-              label="Ngày kết thúc"
+              label="Thời gian kết thúc"
               name="expiredAt"
               rules={[
-                { required: true, message: 'Vui lòng chọn ngày kết thúc!' },
+                { required: true, message: 'Vui lòng chọn thời gian kết thúc!' },
               ]}
             >
               <DatePicker showTime style={{ width: '100%' }} />
             </Form.Item>
           </Col>
         </Row>
+
+        {giftcodeData && (
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item label="Thời gian tạo" name="createdAt">
+                <DatePicker showTime style={{ width: '100%' }} disabled />
+              </Form.Item>
+            </Col>
+          </Row>
+        )}
 
         <Row justify="end" gutter={8}>
           <Col>
@@ -210,3 +218,4 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
 };
 
 export default UpdateGiftcodeModal;
+
