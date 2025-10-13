@@ -49,7 +49,7 @@ const SupportPage: React.FC = () => {
           thoiGianTao: d.ThoiGianTao?.toDate ? d.ThoiGianTao.toDate() : new Date(d.ThoiGianTao),
           phanHoi: d.PhanHoi || '',
           thoiGianPhanHoi: d.ThoiGianPhanHoi?.toDate ? d.ThoiGianPhanHoi.toDate() : d.ThoiGianPhanHoi ? new Date(d.ThoiGianPhanHoi) : null,
-          trangThai: d.TrangThai ?? (d.PhanHoi && d.PhanHoi.trim() !== '' ? 2 : 1),
+          trangThai: d.TrangThai ?? (d.PhanHoi && d.PhanHoi.trim() !== '' ? 2 : 1), //
         };
       });
 
@@ -70,17 +70,18 @@ const SupportPage: React.FC = () => {
       const createdAt: Date | undefined = params?.thoiGianTao;
       if (createdAt) {
         data = data.filter(
-      (item) => item.thoiGianTao.toDateString() === new Date(createdAt).toDateString(),
-      );
+          (item) => item.thoiGianTao.toDateString() === new Date(createdAt).toDateString(),
+        );
       }
 
       // Lọc theo thời gian phản hồi
       const repliedAt: Date | undefined = params?.thoiGianPhanHoi;
       if (repliedAt) {
         data = data.filter(
-      (item) => item.thoiGianPhanHoi && item.thoiGianPhanHoi.toDateString() === new Date(repliedAt).toDateString(),
-      );
+          (item) => item.thoiGianPhanHoi && item.thoiGianPhanHoi.toDateString() === new Date(repliedAt).toDateString(),
+        );
       }
+
       return { data, success: true, total: data.length };
     } catch (error) {
       console.error(error);
@@ -99,24 +100,26 @@ const SupportPage: React.FC = () => {
   }, [editingSupport, form]);
 
   // Gửi phản hồi
-  const handleSubmit = async (trangThai?: number) => {
+  const handleSubmit = async () => {
     try {
       const values = await form.validateFields();
       if (!editingSupport) return;
 
       const phanHoi = values.phanHoi?.trim() || '';
-      let newTrangThai = 1; // mặc định: đang chờ xử lý
-      if (trangThai === 0) newTrangThai = 0; // hủy
-      else if (phanHoi !== '') newTrangThai = 2; // có phản hồi => đã xử lý xong
+      let newTrangThai = editingSupport.trangThai; // giữ nguyên trạng thái mặc định
+
+      // Nếu có phản hồi và chưa xử lý xong => chuyển sang đã xử lý
+      if (phanHoi !== '' && editingSupport.trangThai !== 2) {
+        newTrangThai = 2;
+      }
 
       await updateDoc(doc(db, 'ChamSocKhachHang', editingSupport.id), {
         PhanHoi: phanHoi,
-        ThoiGianPhanHoi: serverTimestamp(),
+        ThoiGianPhanHoi: phanHoi !== '' ? serverTimestamp() : null,
         TrangThai: newTrangThai,
       });
 
-      if (newTrangThai === 2) message.success('Đã gửi phản hồi đến người chơi!');
-      else if (newTrangThai === 0) message.warning('Yêu cầu đã bị hủy!');
+      if (phanHoi !== '' && newTrangThai === 2) message.success('Đã gửi phản hồi đến người chơi!');
       else message.info('Phản hồi trống — yêu cầu vẫn đang chờ xử lý.');
 
       setModalVisible(false);
@@ -250,15 +253,24 @@ const SupportPage: React.FC = () => {
       >
         <Form form={form} layout="vertical">
           <Form.Item label="Nội dung phản hồi" name="phanHoi">
-            <Input.TextArea rows={4} placeholder="Nhập phản hồi gửi đến người chơi..." />
+            <Input.TextArea
+              rows={4}
+              placeholder="Nhập phản hồi gửi đến người chơi..."
+              readOnly={editingSupport?.trangThai === 2} // chỉ đọc khi đã xử lý
+              style={{
+                color: '#000',
+                backgroundColor: editingSupport?.trangThai === 2 ? '#f5f5f5' : undefined,
+              }}
+            />
           </Form.Item>
 
           <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <Button onClick={() => setModalVisible(false)}>Thoát</Button>
-            <Button danger onClick={() => handleSubmit(0)}>
-              Hủy yêu cầu
-            </Button>
-            <Button type="primary" onClick={() => handleSubmit(2)}>
+            <Button
+              type="primary"
+              onClick={handleSubmit}
+              disabled={editingSupport?.trangThai === 2} // vô hiệu hóa nút gửi
+            >
               Gửi phản hồi
             </Button>
           </Space>
@@ -269,4 +281,3 @@ const SupportPage: React.FC = () => {
 };
 
 export default SupportPage;
-
