@@ -75,6 +75,28 @@ const CreateForm: FC<CreateFormProps> = ({ reload }) => {
       terminal.log('[CreateForm] Form value:', value);
       const { confirmPassword, ...payload } = value;
       const { name, password, hoTen, role } = payload;
+
+      // --- Kiểm tra tên đăng nhập ---
+      const usernameRegex = /^[a-zA-Z0-9]{4,}$/;
+      if (!usernameRegex.test(name)) {
+        messageApi.error('Tên đăng nhập phải có ít nhất 4 ký tự và không chứa ký tự đặc biệt!');
+        return false;
+      }
+
+      // --- Kiểm tra họ và tên ---
+      const fullNameRegex = /^[A-Za-zÀ-ỹ\s]+$/; // chỉ chữ cái + dấu tiếng Việt + khoảng trắng
+      const nameParts = hoTen.trim().split(/\s+/);
+      if (!fullNameRegex.test(hoTen) || nameParts.length < 2) {
+        messageApi.error('Họ và tên phải có ít nhất 2 từ và chỉ chứa ký tự chữ cái!');
+        return false;
+      }
+
+      // --- Kiểm tra độ dài mật khẩu ---
+      if (!password || password.length < 6) {
+        messageApi.error('Mật khẩu phải có ít nhất 6 ký tự!');
+        return false;
+      }
+
       const email = name.includes('@') ? name : `${name}@gmail.com`;
 
       const exists = await checkUsernameExists(name);
@@ -95,7 +117,7 @@ const CreateForm: FC<CreateFormProps> = ({ reload }) => {
 
       await setDoc(doc(db, 'TaiKhoanQuanTri', userId), {
         TenDangNhap: name,
-        HoTen: hoTen,
+        HoTen: hoTen.trim(),
         VaiTro: vaiTro,
         TrangThai: trangThai,
         NgayTao: new Date(),
@@ -130,8 +152,41 @@ const CreateForm: FC<CreateFormProps> = ({ reload }) => {
         }}
         onFinish={handleSubmit}
       >
-        <ProFormText name="name" label="Tên đăng nhập" rules={[{ required: true }]} />
-        <ProFormText name="hoTen" label="Họ tên" rules={[{ required: true }]} />
+        <ProFormText
+          name="name"
+          label="Tên đăng nhập"
+          rules={[
+            { required: true, message: 'Vui lòng nhập tên đăng nhập!' },
+            {
+              pattern: /^[a-zA-Z0-9]{4,}$/,
+              message: 'Tên đăng nhập phải có ít nhất 4 ký tự và không chứa ký tự đặc biệt!',
+            },
+          ]}
+        />
+        <ProFormText
+          name="hoTen"
+          label="Họ và tên"
+          rules={[
+            { required: true, message: 'Vui lòng nhập họ và tên!' },
+            {
+              pattern: /^[A-Za-zÀ-ỹ\s]+$/,
+              message: 'Họ và tên chỉ được chứa ký tự chữ cái!',
+            },
+            {
+              validator: (_, value) => {
+                if (!value) return Promise.resolve();
+                const nameParts = value.trim().split(/\s+/);
+                if (nameParts.length < 2) {
+                  return Promise.reject(new Error('Họ và tên phải có ít nhất 2 từ!'));
+                }
+                if (value.length > 30) {
+                  return Promise.reject(new Error('Họ và tên chỉ được tối đa 30 ký tự!'));
+                }
+                return Promise.resolve();
+              },
+            },
+          ]}
+        />
         <ProFormSelect
           name="role"
           label="Vai trò"
@@ -140,19 +195,27 @@ const CreateForm: FC<CreateFormProps> = ({ reload }) => {
             { label: 'Admin', value: 1 },
             { label: 'Nhân viên', value: 2 },
           ]}
-          rules={[{ required: true }]}
+          rules={[{ required: true, message: 'Vui lòng chọn vai trò!' }]}
         />
-        <ProFormText.Password name="password" label="Mật khẩu" rules={[{ required: true }]} />
+        <ProFormText.Password
+          name="password"
+          label="Mật khẩu"
+          rules={[
+            { required: true, message: 'Vui lòng nhập mật khẩu!' },
+            { min: 6, message: 'Mật khẩu phải có ít nhất 6 ký tự!' },
+          ]}
+        />
         <ProFormText.Password
           name="confirmPassword"
           label="Xác nhận mật khẩu"
           rules={[
-            { required: true },
+            { required: true, message: 'Vui lòng xác nhận mật khẩu!' },
             ({ getFieldValue }) => ({
               validator(_, value) {
-                return !value || getFieldValue('password') === value
-                  ? Promise.resolve()
-                  : Promise.reject(new Error('Mật khẩu xác nhận không khớp!'));
+                if (!value || getFieldValue('password') === value) {
+                  return Promise.resolve();
+                }
+                return Promise.reject(new Error('Mật khẩu xác nhận không khớp!'));
               },
             }),
           ]}
@@ -163,4 +226,3 @@ const CreateForm: FC<CreateFormProps> = ({ reload }) => {
 };
 
 export default CreateForm;
-
