@@ -19,7 +19,7 @@ export type Giftcode = {
   code: string;
   amount: number;
   quantity: number;
-  status: 'active' | 'expired';
+  status: 'chưa kích hoạt' | 'đang kích hoạt' | 'đã kết thúc';
   createdAt: Date;
   activatedAt?: Date | null;
   expiredAt: Date;
@@ -218,4 +218,3 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
 };
 
 export default UpdateGiftcodeModal;
-

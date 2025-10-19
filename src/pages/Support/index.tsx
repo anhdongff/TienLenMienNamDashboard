@@ -223,6 +223,49 @@ const SupportPage: React.FC = () => {
         2: { text: 'Đã xử lý xong', status: 'Success' },
         0: { text: 'Đã hủy', status: 'Error' },
       },
+      render: (_, record) => {
+    let color = '';
+    let bgColor = '';
+
+    switch (record.trangThai) {
+      case 1:
+        color = '#ad6800';     
+        bgColor = '#fffbe6';   
+        break;
+      case 2:
+        color = '#237804';     
+        bgColor = '#f6ffed';   
+        break;
+      case 0:
+        color = '#cf1322';   
+        bgColor = '#fff1f0';   
+        break;
+      default:
+        color = '#595959';
+        bgColor = '#fafafa';
+    }
+
+    const text =
+      record.trangThai === 1
+        ? 'Đang chờ xử lý'
+        : record.trangThai === 2
+        ? 'Đã xử lý xong'
+        : 'Đã hủy';
+
+    return (
+      <span
+        style={{
+          padding: '4px 10px',
+          borderRadius: '6px',
+          fontWeight: 500,
+          backgroundColor: bgColor,
+          color,
+        }}
+      >
+        {text}
+      </span>
+    );
+  },
     },
   ];
 

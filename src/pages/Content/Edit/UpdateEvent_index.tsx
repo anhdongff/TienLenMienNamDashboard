@@ -4,23 +4,34 @@ import {
   DatePicker,
   Form,
   Input,
+  InputNumber,
   Modal,
   message,
   Row,
   Select,
+  Table,
 } from 'antd';
 import dayjs from 'dayjs';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDocs, updateDoc } from 'firebase/firestore';
 import React, { useEffect } from 'react';
 import { db } from '../../../../config/firebaseConfig';
 
 export type EventItem = {
   id: string;
-  maNoiDung: string;
-  tinhTrang: 'Đang diễn ra' | 'Sắp diễn ra' | 'Đã kết thúc';
-  ngayTao: Date;
-  ngayKetThuc: Date;
+  tieuDe: string;
+  loai: number;
+  thoiGianBatDau: Date;
+  thoiGianKetThuc: Date;
+  tinhTrang: string;
   moTa: string;
+};
+
+export type TaskItem = {
+  id?: string;
+  loai: string;
+  giaTri: number;
+  noiDung: string;
+  phanThuong: number;
 };
 
 type Props = {
@@ -37,54 +48,109 @@ const UpdateEventModal: React.FC<Props> = ({
   onUpdate,
 }) => {
   const [form] = Form.useForm();
+  const loai = Form.useWatch('loai', form);
 
   useEffect(() => {
-    if (eventData) {
-      form.setFieldsValue({
-        maNoiDung: eventData.maNoiDung,
-        tinhTrang: eventData.tinhTrang,
-        ngayTao: dayjs(eventData.ngayTao),
-        ngayKetThuc: dayjs(eventData.ngayKetThuc),
-        moTa: eventData.moTa,
-      });
-    } else {
-      form.resetFields();
-    }
-  }, [eventData, form]);
+    const loadData = async () => {
+      if (eventData) {
+        const tasksSnapshot = await getDocs(collection(db, 'SuKien', eventData.id, 'DanhSachNhiemVu'));
+        const tasks = tasksSnapshot.docs.map((docSnap) => ({
+          id: docSnap.id,
+          loai: docSnap.data().Loai,
+          giaTri: docSnap.data().GiaTri,
+          noiDung: docSnap.data().NoiDung,
+          phanThuong: docSnap.data().PhanThuong,
+        }));
+        form.setFieldsValue({
+          tieuDe: eventData.tieuDe,
+          loai: eventData.loai,
+          thoiGianBatDau: dayjs(eventData.thoiGianBatDau),
+          thoiGianKetThuc: dayjs(eventData.thoiGianKetThuc),
+          moTa: eventData.moTa,
+          danhSachNhiemVu: tasks,
+        });
+      } else {
+        form.resetFields();
+      }
+    };
+    loadData();
+  }, [eventData, form, visible]);
 
   const handleSubmit = async () => {
     try {
       const values = await form.validateFields();
-      const ngayTaoDate = values.ngayTao.toDate();
-      const ngayKetThucDate = values.ngayKetThuc.toDate();
+      let thoiGianBatDau = 0;
+      let thoiGianKetThuc = 0;
 
-      if (ngayTaoDate > ngayKetThucDate) {
-        message.error('Thời gian kết thúc phải sau thời gian bắt đầu!');
-        return;
+      if (values.loai === 0 || values.loai === 1) {
+        // Đối với loại sự kiện vĩnh viễn: lưu giá trị 1 và 2 trên Firebase
+        thoiGianBatDau = 1;
+        thoiGianKetThuc = 2;
+      } else {
+        thoiGianBatDau = Math.floor(values.thoiGianBatDau.valueOf() / 1000);
+        thoiGianKetThuc = Math.floor(values.thoiGianKetThuc.valueOf() / 1000);
+        if (thoiGianBatDau > thoiGianKetThuc) {
+          message.error('Thời gian kết thúc phải sau thời gian bắt đầu!');
+          return;
+        }
+        // Kiểm tra nếu sự kiện đang "Đang diễn ra" thì không cho phép thay đổi thời gian bắt đầu
+        if (eventData?.tinhTrang === 'Đang diễn ra') {
+          const originalStartTime = Math.floor(eventData.thoiGianBatDau.getTime() / 1000);
+          if (thoiGianBatDau !== originalStartTime) {
+            message.error('Không thể thay đổi thời gian bắt đầu khi sự kiện đang diễn ra!');
+            return;
+          }
+        }
       }
 
       const data = {
-        ThoiGianBatDauSuKien: ngayTaoDate,
-        ThoiGianKetThucSuKien: ngayKetThucDate,
-        TinhTrang: values.tinhTrang,
+        TieuDe: values.tieuDe,
+        Loai: values.loai,
+        ThoiGianBatDau: thoiGianBatDau,
+        ThoiGianKetThuc: thoiGianKetThuc,
         MoTa: values.moTa,
+        TrangThai: 1,
       };
 
+      const danhSachNhiemVu = values.danhSachNhiemVu || [];
+
       if (eventData) {
-        await updateDoc(doc(db, 'SuKien', eventData.maNoiDung), data);
+        // Cập nhật sự kiện
+        const docRef = doc(db, 'SuKien', eventData.id);
+        await updateDoc(docRef, data);
+        // Xử lý nhiệm vụ: xóa cũ, thêm mới
+        const tasksCollection = collection(db, 'SuKien', eventData.id, 'DanhSachNhiemVu');
+        const existingTasks = await getDocs(tasksCollection);
+        await Promise.all(existingTasks.docs.map((d) => deleteDoc(d.ref)));
+        await Promise.all(
+          danhSachNhiemVu.map((task: TaskItem) =>
+            addDoc(tasksCollection, {
+              IdSuKien: eventData.id,
+              Loai: task.loai,
+              GiaTri: task.giaTri,
+              NoiDung: task.noiDung,
+              PhanThuong: task.phanThuong,
+            }),
+          ),
+        );
         message.success('Cập nhật sự kiện thành công!');
       } else {
-        if (!values.maNoiDung) {
-          message.error('Vui lòng nhập mã sự kiện!');
-          return;
-        }
-        const docRef = doc(db, 'SuKien', values.maNoiDung);
-        const existing = await getDoc(docRef);
-        if (existing.exists()) {
-          message.error('Mã sự kiện đã tồn tại!');
-          return;
-        }
-        await setDoc(docRef, data);
+        // Thêm sự kiện mới
+        const docRef = await addDoc(collection(db, 'SuKien'), data);
+        const newId = docRef.id;
+        // Thêm nhiệm vụ
+        const tasksCollection = collection(db, 'SuKien', newId, 'DanhSachNhiemVu');
+        await Promise.all(
+          danhSachNhiemVu.map((task: TaskItem) =>
+            addDoc(tasksCollection, {
+              IdSuKien: newId,
+              Loai: task.loai,
+              GiaTri: task.giaTri,
+              NoiDung: task.noiDung,
+              PhanThuong: task.phanThuong,
+            }),
+          ),
+        );
         message.success('Thêm sự kiện thành công!');
       }
 
@@ -96,81 +162,168 @@ const UpdateEventModal: React.FC<Props> = ({
     }
   };
 
+  const taskColumns = [
+    {
+      title: 'Loại',
+      dataIndex: 'loai',
+      width: 170,
+      render: (_: any, record: any, index: number) => (
+        <Form.Item
+          name={[index, 'loai']}
+          rules={[{ required: true, message: 'Vui lòng chọn loại!' }]}
+          style={{ marginBottom: 0 }}
+        >
+          <Select>
+            <Select.Option value="SoTienThang">SoTienThang</Select.Option>
+            <Select.Option value="SoTran">SoTran</Select.Option>
+            <Select.Option value="SoTranThang">SoTranThang</Select.Option>
+            <Select.Option value="ChuoiThang">ChuoiThang</Select.Option>
+            <Select.Option value="SoTienNap">SoTienNap</Select.Option>
+            <Select.Option value="TongThoiGianChoi">TongThoiGianChoi</Select.Option>
+            <Select.Option value="NhanMienPhi">NhanMienPhi</Select.Option>
+          </Select>
+        </Form.Item>
+      ),
+    },
+    {
+      title: 'Điều Kiện',
+      dataIndex: 'giaTri',
+      render: (_: any, record: any, index: number) => (
+        <Form.Item
+          name={[index, 'giaTri']}
+          rules={[{ required: true, message: 'Vui lòng nhập giá trị!' }]}
+          style={{ marginBottom: 0 }}
+        >
+          <InputNumber min={0} />
+        </Form.Item>
+      ),
+    },
+    {
+      title: 'Nội dung',
+      dataIndex: 'noiDung',
+      render: (_: any, record: any, index: number) => (
+        <Form.Item
+          name={[index, 'noiDung']}
+          rules={[{ required: true, message: 'Vui lòng nhập nội dung!' }]}
+          style={{ marginBottom: 0 }}
+        >
+          <Input.TextArea placeholder="Mô tả nhiệm vụ" autoSize={{ minRows: 1, maxRows: 6 }} />
+        </Form.Item>
+      ),
+    },
+    {
+      title: 'Phần thưởng',
+      dataIndex: 'phanThuong',
+      render: (_: any, record: any, index: number) => (
+        <Form.Item
+          name={[index, 'phanThuong']}
+          rules={[{ required: true, message: 'Vui lòng nhập phần thưởng!' }]}
+          style={{ marginBottom: 0 }}
+        >
+          <InputNumber min={0} />
+        </Form.Item>
+      ),
+    },
+    {
+      title: 'Tùy chọn',
+      render: (_: any, record: any, index: number) => (
+        <Button danger onClick={() => record.onRemove(index)} style={{ marginBottom: 0 }}>
+          Xóa
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <Modal
       title={eventData ? 'Chỉnh sửa sự kiện' : 'Thêm sự kiện mới'}
       visible={visible}
       onCancel={onClose}
       footer={null}
-      width={600}
+      width={800}
     >
       <Form form={form} layout="vertical">
-        {!eventData && (
-          <Form.Item
-            label="Sự kiện"
-            name="maNoiDung"
-            rules={[{ required: true, message: 'Vui lòng nhập mã sự kiện!' }]}
-          >
-            <Input placeholder="Nhập tên sự kiện " />
-          </Form.Item>
-        )}
-
         <Row gutter={16}>
           <Col span={12}>
             <Form.Item
-              label="Tình trạng"
-              name="tinhTrang"
-              rules={[{ required: true, message: 'Vui lòng chọn tình trạng!' }]}
+              label="Tiêu Đề"
+              name="tieuDe"
+              rules={[{ required: true, message: 'Vui lòng nhập tiêu đề!' }]}
+            >
+              <Input placeholder="Nhập tiêu đề sự kiện" />
+            </Form.Item>
+          </Col>
+          <Col span={12}>
+            <Form.Item
+              label="Loại"
+              name="loai"
+              rules={[{ required: true, message: 'Vui lòng chọn loại!' }]}
             >
               <Select>
-                <Select.Option value="Đang diễn ra">Đang diễn ra</Select.Option>
-                <Select.Option value="Sắp diễn ra">Sắp diễn ra</Select.Option>
-                <Select.Option value="Đã kết thúc">Đã kết thúc</Select.Option>
+                <Select.Option value={0}>Vĩnh viễn(reset theo ngày)</Select.Option>
+                <Select.Option value={1}>Vĩnh viễn</Select.Option>
+                <Select.Option value={2}>Theo thời gian</Select.Option>
               </Select>
             </Form.Item>
           </Col>
-          <Col span={12}>
-            <Form.Item
-              label="Mô tả"
-              name="moTa"
-              rules={[
-                { required: true, message: 'Vui lòng nhập tên file mô tả!' },
-              ]}
-            >
-              <Input placeholder="Nhập Tên File .txt" />
-            </Form.Item>
-          </Col>
         </Row>
 
-        <Row gutter={16}>
-          <Col span={12}>
-            <Form.Item
-              label="Thời gian bắt đầu"
-              name="ngayTao"
-              rules={[
-                { required: true, message: 'Vui lòng chọn thời gian bắt đầu!' },
-              ]}
-            >
-              <DatePicker showTime style={{ width: '100%' }} />
-            </Form.Item>
-          </Col>
-          <Col span={12}>
-            <Form.Item
-              label="Thời gian kết thúc"
-              name="ngayKetThuc"
-              rules={[
-                {
-                  required: true,
-                  message: 'Vui lòng chọn thời gian kết thúc!',
-                },
-              ]}
-            >
-              <DatePicker showTime style={{ width: '100%' }} />
-            </Form.Item>
-          </Col>
-        </Row>
+        {loai === 2 && (
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                label="Thời gian bắt đầu"
+                name="thoiGianBatDau"
+                rules={[
+                  { required: true, message: 'Vui lòng chọn thời gian bắt đầu!' },
+                ]}
+              >
+                <DatePicker showTime style={{ width: '100%' }} disabled={eventData?.tinhTrang === 'Đang diễn ra'} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                label="Thời gian kết thúc"
+                name="thoiGianKetThuc"
+                rules={[
+                  { required: true, message: 'Vui lòng chọn thời gian kết thúc!' },
+                ]}
+              >
+                <DatePicker showTime style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
+        )}
 
-        <Row justify="end" gutter={8}>
+        <Form.Item
+          label="Mô tả"
+          name="moTa"
+          rules={[{ required: true, message: 'Vui lòng nhập mô tả!' }]}
+        >
+          <Input.TextArea placeholder="Nhập mô tả sự kiện" />
+        </Form.Item>
+
+        <Form.List name="danhSachNhiemVu">
+          {(fields, { add, remove }) => (
+            <>
+              <h3>Danh sách nhiệm vụ</h3>
+              <Table
+                dataSource={fields}
+                columns={taskColumns.map(col => ({
+                  ...col,
+                  render: col.render ? (text, record, index) => col.render(text, { ...record, onRemove: remove }, index) : undefined,
+                }))}
+                rowKey={(record) => record.key}
+                pagination={false}
+              />
+              <Button type="dashed" onClick={() => add()} block style={{ marginTop: 16 }}>
+                + Thêm nhiệm vụ
+              </Button>
+            </>
+          )}
+        </Form.List>
+
+        <Row justify="end" gutter={8} style={{ marginTop: 16 }}>
           <Col>
             <Button onClick={onClose}>Hủy</Button>
           </Col>
