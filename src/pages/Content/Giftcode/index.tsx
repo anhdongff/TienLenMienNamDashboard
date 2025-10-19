@@ -24,31 +24,37 @@ const GiftcodePage: React.FC = () => {
   const fetchGiftcodes = async (params?: any) => {
     try {
       const snapshot = await getDocs(collection(db, 'MaQuaTang'));
+      const now = new Date();
       let data: Giftcode[] = snapshot.docs.map((docSnap) => {
         const d = docSnap.data() as any;
+        const createdAt = d.ThoiGianTao?.toDate
+          ? d.ThoiGianTao.toDate()
+          : new Date(d.ThoiGianTao);
+        const expiredAt = d.ThoiGianKetThuc?.toDate
+          ? d.ThoiGianKetThuc.toDate()
+          : new Date(d.ThoiGianKetThuc);
+        const activatedAt = d.ThoiGianKichHoat?.toDate
+          ? d.ThoiGianKichHoat.toDate()
+          : d.ThoiGianKichHoat
+            ? new Date(d.ThoiGianKichHoat)
+            : null;
+        let status: 'chưa kích hoạt' | 'đang kích hoạt' | 'đã kết thúc';
+        if (activatedAt && now < activatedAt) {
+          status = 'chưa kích hoạt';
+        } else if (activatedAt && now >= activatedAt && now <= expiredAt) {
+          status = 'đang kích hoạt';
+        } else {
+          status = 'đã kết thúc';
+        }
         return {
           id: docSnap.id,
           code: docSnap.id,
           amount: d.Tien,
           quantity: d.SoLuongConLai,
-          createdAt: d.ThoiGianTao?.toDate
-            ? d.ThoiGianTao.toDate()
-            : new Date(d.ThoiGianTao),
-          expiredAt: d.ThoiGianKetThuc?.toDate
-            ? d.ThoiGianKetThuc.toDate()
-            : new Date(d.ThoiGianKetThuc),
-          activatedAt: d.ThoiGianKichHoat?.toDate
-            ? d.ThoiGianKichHoat.toDate()
-            : d.ThoiGianKichHoat
-              ? new Date(d.ThoiGianKichHoat)
-              : null,
-          status:
-            new Date() >
-            (d.ThoiGianKetThuc?.toDate
-              ? d.ThoiGianKetThuc.toDate()
-              : new Date(d.ThoiGianKetThuc))
-              ? 'expired'
-              : 'active',
+          createdAt,
+          expiredAt,
+          activatedAt,
+          status,
         };
       });
 
@@ -91,6 +97,10 @@ const GiftcodePage: React.FC = () => {
             item.activatedAt &&
             item.activatedAt.toDateString() === activatedAt.toDateString(),
         );
+      }
+
+      if (params?.status) {
+        data = data.filter((item) => item.status === params.status);
       }
 
       return { data, success: true, total: data.length };
@@ -159,6 +169,48 @@ const GiftcodePage: React.FC = () => {
       sorter: (a, b) =>
         (a.activatedAt?.getTime() || 0) - (b.activatedAt?.getTime() || 0),
       render: (_, r) => (r.activatedAt ? r.activatedAt.toLocaleString() : ''),
+    },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'status',
+      valueType: 'select',
+      valueEnum: {
+        'chưa kích hoạt': { text: 'Chưa kích hoạt' },
+        'đang kích hoạt': { text: 'Đang kích hoạt' },
+        'đã kết thúc': { text: 'Đã kết thúc' },
+      },
+      fieldProps: { placeholder: 'Chọn trạng thái' },
+      render: (_, record) => {
+      let color = '';
+      let bgColor = '';
+      switch (record.status) {
+        case 'chưa kích hoạt':
+          color = '#ad6800';
+          bgColor = '#fffbe6';
+          break;
+        case 'đang kích hoạt':
+          color = '#237804';
+          bgColor = '#f6ffed';
+          break;
+        case 'đã kết thúc':
+          color = '#cf1322';
+          bgColor = '#fff1f0';
+          break;
+        }
+      return (
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: '6px',
+            fontWeight: 500,
+            backgroundColor: bgColor,
+            color,
+          }}
+        >
+        {record.status.charAt(0).toUpperCase() + record.status.slice(1)}
+        </span>
+        );
+      },
     },
     {
       title: 'Tùy chọn',

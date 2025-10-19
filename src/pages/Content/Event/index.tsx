@@ -3,48 +3,70 @@ import {
   type ProColumns,
   ProTable,
 } from '@ant-design/pro-components';
-import { Button, ConfigProvider, Modal, message, Space } from 'antd';
+import { Button, ConfigProvider, Modal, message, Space, Table } from 'antd';
 import viVN from 'antd/es/locale/vi_VN';
-import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
+import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
 import React, { useRef, useState } from 'react';
 import { db } from '../../../../config/firebaseConfig';
-import UpdateEventModal, { type EventItem } from '../Edit/UpdateEvent_index';
+import UpdateEventModal, { type EventItem, type TaskItem } from '../Edit/UpdateEvent_index';
 
 const EventPage: React.FC = () => {
   const actionRef = useRef<ActionType>(null);
   const [selectedRows, setSelectedRows] = useState<EventItem[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
-  const [editingEvent, setEditingEvent] = useState<EventItem | undefined>(
-    undefined,
-  );
+  const [editingEvent, setEditingEvent] = useState<EventItem | undefined>(undefined);
   const [detailVisible, setDetailVisible] = useState(false);
-  const [detailContent, setDetailContent] = useState<string>('');
+  const [detailData, setDetailData] = useState<{ moTa: string; tasks: TaskItem[] }>({ moTa: '', tasks: [] });
 
-  // Lấy dữ liệu từ Firebase với filter
+  // Lấy dữ liệu từ Firebase với filter, chỉ lấy TrangThai = 1
   const fetchEvents = async (params?: any) => {
     try {
-      const snapshot = await getDocs(collection(db, 'SuKien'));
+      const q = query(collection(db, 'SuKien'), where('TrangThai', '==', 1));
+      const snapshot = await getDocs(q);
+      const currentTime = Math.floor(Date.now() / 1000); // seconds
       let data: EventItem[] = snapshot.docs.map((docSnap) => {
-        const d = docSnap.data() as any;
+        const d = docSnap.data();
+        let startTime: Date;
+        let endTime: Date;
+        if (d.Loai === 0 || d.Loai === 1) {
+          // Đối với sự kiện vĩnh viễn đặt thời gian ảo
+          startTime = new Date(2000, 0, 1);
+          endTime = new Date(9999, 0, 1);
+        } else {
+          startTime = d.ThoiGianBatDau ? new Date(d.ThoiGianBatDau * 1000) : new Date(0);
+          endTime = d.ThoiGianKetThuc ? new Date(d.ThoiGianKetThuc * 1000) : new Date(0);
+        }
+        let tinhTrang = 'Đang diễn ra';
+        if (d.Loai === 2) {
+          if (currentTime < d.ThoiGianBatDau) {
+            tinhTrang = 'Chưa diễn ra';
+          } else if (currentTime < d.ThoiGianKetThuc) {
+            tinhTrang = 'Đang diễn ra';
+          } else {
+            tinhTrang = 'Đã kết thúc';
+          }
+        }
         return {
           id: docSnap.id,
-          maNoiDung: docSnap.id,
-          tinhTrang: d.TinhTrang || 'Sắp diễn ra',
-          ngayTao: d.ThoiGianBatDauSuKien?.toDate
-            ? d.ThoiGianBatDauSuKien.toDate()
-            : new Date(d.ThoiGianBatDauSuKien),
-          ngayKetThuc: d.ThoiGianKetThucSuKien?.toDate
-            ? d.ThoiGianKetThucSuKien.toDate()
-            : new Date(d.ThoiGianKetThucSuKien),
+          tieuDe: d.TieuDe || '',
+          loai: d.Loai ?? 0,
+          thoiGianBatDau: startTime,
+          thoiGianKetThuc: endTime,
+          tinhTrang,
           moTa: d.MoTa || '',
         };
       });
 
-      // Lọc theo tên sự kiện
-      if (params?.maNoiDung) {
+      // Lọc theo tiêu đề
+      if (params?.tieuDe) {
         data = data.filter((item) =>
-          item.maNoiDung.toLowerCase().includes(params.maNoiDung.toLowerCase()),
+          item.tieuDe.toLowerCase().includes(params.tieuDe.toLowerCase()),
         );
+      }
+
+      // Lọc theo loại
+      if (params?.loai !== undefined) {
+        data = data.filter((item) => item.loai === Number(params.loai));
       }
 
       // Lọc theo tình trạng
@@ -52,30 +74,24 @@ const EventPage: React.FC = () => {
         data = data.filter((item) => item.tinhTrang === params.tinhTrang);
       }
 
-      // Lọc theo thời gian
-      const createdAt: Date | undefined = params?.ngayTao;
-      const expiredAt: Date | undefined = params?.ngayKetThuc;
+      // Lọc theo thời gian bắt đầu (chỉ áp dụng cho loại 2, loại bỏ vĩnh viễn nếu có filter thời gian)
+      if (params?.thoiGianBatDau) {
+        data = data.filter((item) => {
+          if (item.loai === 0 || item.loai === 1) return false;
+          return item.thoiGianBatDau.toDateString() === new Date(params.thoiGianBatDau).toDateString();
+        });
+      }
 
-      if (createdAt && expiredAt) {
-        // Lọc theo khoảng thời gian
-        data = data.filter(
-          (item) => item.ngayTao >= createdAt && item.ngayKetThuc <= expiredAt,
-        );
-      } else if (createdAt) {
-        // Chỉ lọc ngày bắt đầu
-        data = data.filter(
-          (item) => item.ngayTao.toDateString() === createdAt.toDateString(),
-        );
-      } else if (expiredAt) {
-        // Chỉ lọc ngày kết thúc
-        data = data.filter(
-          (item) =>
-            item.ngayKetThuc.toDateString() === expiredAt.toDateString(),
-        );
+      // Lọc theo thời gian kết thúc (chỉ áp dụng cho loại 2, loại bỏ vĩnh viễn nếu có filter thời gian)
+      if (params?.thoiGianKetThuc) {
+        data = data.filter((item) => {
+          if (item.loai === 0 || item.loai === 1) return false;
+          return item.thoiGianKetThuc.toDateString() === new Date(params.thoiGianKetThuc).toDateString();
+        });
       }
 
       // Sắp xếp theo Thời gian bắt đầu tăng dần
-      data.sort((a, b) => a.ngayTao.getTime() - b.ngayTao.getTime());
+      data.sort((a, b) => a.thoiGianBatDau.getTime() - b.thoiGianBatDau.getTime());
 
       return { data, success: true, total: data.length };
     } catch (error) {
@@ -85,7 +101,7 @@ const EventPage: React.FC = () => {
     }
   };
 
-  // Xóa các event đã chọn
+  // "Xóa" các event đã chọn bằng cách set TrangThai = 0
   const handleDelete = async (rows: EventItem[]) => {
     Modal.confirm({
       title: 'Xác nhận xóa',
@@ -95,7 +111,7 @@ const EventPage: React.FC = () => {
       onOk: async () => {
         try {
           await Promise.all(
-            rows.map((r) => deleteDoc(doc(db, 'SuKien', r.maNoiDung))),
+            rows.map((r) => updateDoc(doc(db, 'SuKien', r.id), { TrangThai: 0 })),
           );
           message.success('Đã xóa thành công!');
           setSelectedRows([]);
@@ -108,62 +124,103 @@ const EventPage: React.FC = () => {
     });
   };
 
-  // Xem chi tiết mô tả từ file .txt
+  // Xem chi tiết: MoTa và bảng DanhSachNhiemVu
   const handleDetail = async (record: EventItem) => {
-    if (!record.moTa) {
-      setDetailContent('Sự kiện đang được phát triển');
-      setDetailVisible(true);
-      return;
-    }
     try {
-      const response = await fetch(`/Event/${record.moTa}`);
-      if (!response.ok) throw new Error('File không tồn tại');
-      const text = await response.text();
-
-      // Nếu fetch trả về HTML SPA → coi như file không tồn tại
-      if (text.trim().startsWith('<!DOCTYPE html>')) {
-        setDetailContent('Sự kiện đang được phát triển');
-      } else {
-        setDetailContent(text);
-      }
+      const tasksSnapshot = await getDocs(collection(db, 'SuKien', record.id, 'DanhSachNhiemVu'));
+      const tasks: TaskItem[] = tasksSnapshot.docs.map((docSnap) => ({
+        id: docSnap.id,
+        loai: docSnap.data().Loai || '',
+        giaTri: docSnap.data().GiaTri ?? 0,
+        noiDung: docSnap.data().NoiDung || '',
+        phanThuong: docSnap.data().PhanThuong ?? 0,
+      }));
+      setDetailData({ moTa: record.moTa, tasks });
+      setDetailVisible(true);
     } catch (error) {
       console.error(error);
-      setDetailContent('Sự kiện đang được phát triển');
-    } finally {
-      setDetailVisible(true);
+      message.error('Lấy chi tiết thất bại!');
     }
   };
 
   const columns: ProColumns<EventItem>[] = [
     {
-      title: 'Sự kiện',
-      dataIndex: 'maNoiDung',
+      title: 'Tiêu Đề',
+      dataIndex: 'tieuDe',
       valueType: 'text',
-      fieldProps: { placeholder: 'Tìm sự kiện' },
+      fieldProps: { placeholder: 'Tìm tiêu đề' },
     },
     {
-      title: 'Tình trạng',
-      dataIndex: 'tinhTrang',
+      title: 'Loại',
+      dataIndex: 'loai',
       valueType: 'select',
       valueEnum: {
-        'Đang diễn ra': { text: 'Đang diễn ra', status: 'Success' },
-        'Sắp diễn ra': { text: 'Sắp diễn ra', status: 'Processing' },
-        'Đã kết thúc': { text: 'Đã kết thúc', status: 'Default' },
+        0: { text: 'Vĩnh viễn(reset theo ngày)' },
+        1: { text: 'Vĩnh viễn' },
+        2: { text: 'Theo thời gian' },
       },
     },
     {
-      title: 'Thời gian bắt đầu',
-      dataIndex: 'ngayTao',
+      title: 'Thời Gian Bắt Đầu',
+      dataIndex: 'thoiGianBatDau',
       valueType: 'dateTime',
-      sorter: (a, b) => a.ngayTao.getTime() - b.ngayTao.getTime(),
-      render: (_, r) => r.ngayTao.toLocaleString(),
+      sorter: (a, b) => a.thoiGianBatDau.getTime() - b.thoiGianBatDau.getTime(),
+      render: (_, r) => {
+        if (r.loai === 0 || r.loai === 1) return 'Vĩnh viễn';
+        return r.thoiGianBatDau.toLocaleString();
+      },
     },
     {
-      title: 'Thời gian kết thúc',
-      dataIndex: 'ngayKetThuc',
+      title: 'Thời Gian Kết Thúc',
+      dataIndex: 'thoiGianKetThuc',
       valueType: 'dateTime',
-      sorter: (a, b) => a.ngayKetThuc.getTime() - b.ngayKetThuc.getTime(),
-      render: (_, r) => r.ngayKetThuc.toLocaleString(),
+      sorter: (a, b) => a.thoiGianKetThuc.getTime() - b.thoiGianKetThuc.getTime(),
+      render: (_, r) => {
+        if (r.loai === 0 || r.loai === 1) return 'Vĩnh viễn';
+        return r.thoiGianKetThuc.toLocaleString();
+      },
+    },
+    {
+      title: 'Tình Trạng',
+      dataIndex: 'tinhTrang',
+      valueType: 'select',
+      valueEnum: {
+        'Chưa diễn ra': { text: 'Chưa diễn ra' },
+        'Đang diễn ra': { text: 'Đang diễn ra' },
+        'Đã kết thúc': { text: 'Đã kết thúc' },
+      },
+      fieldProps: { placeholder: 'Chọn tình trạng' },
+      render: (_, record) => {
+        let color = '';
+        let bgColor = '';
+        switch (record.tinhTrang) {
+          case 'Chưa diễn ra':
+            color = '#ad6800';
+            bgColor = '#fffbe6';
+            break;
+          case 'Đang diễn ra':
+            color = '#237804';
+            bgColor = '#f6ffed';
+            break;
+          case 'Đã kết thúc':
+            color = '#cf1322';
+            bgColor = '#fff1f0';
+            break;
+        }
+        return (
+          <span
+            style={{
+              padding: '4px 10px',
+              borderRadius: '6px',
+              fontWeight: 500,
+              backgroundColor: bgColor,
+              color,
+            }}
+          >
+            {record.tinhTrang}
+          </span>
+        );
+      },
     },
     {
       title: 'Mô tả',
@@ -188,6 +245,25 @@ const EventPage: React.FC = () => {
     },
   ];
 
+  const taskColumns = [
+    {
+      title: 'Loại',
+      dataIndex: 'loai',
+    },
+    {
+      title: 'Điều Kiện',
+      dataIndex: 'giaTri',
+    },
+    {
+      title: 'Nội Dung',
+      dataIndex: 'noiDung',
+    },
+    {
+      title: 'Phần Thưởng',
+      dataIndex: 'phanThuong',
+    },
+  ];
+
   return (
     <ConfigProvider locale={viVN}>
       <ProTable<EventItem>
@@ -202,7 +278,7 @@ const EventPage: React.FC = () => {
           labelWidth: 'auto',
           resetText: 'Đặt lại',
           searchText: 'Tìm kiếm',
-        }} // chỉ tìm kiếm tên sự kiện
+        }}
         toolBarRender={() => [
           <Space key="toolbar">
             <Button
@@ -233,12 +309,14 @@ const EventPage: React.FC = () => {
       />
       <Modal
         visible={detailVisible}
-        title="Chi tiết mô tả"
+        title="Chi tiết sự kiện"
         footer={null}
         onCancel={() => setDetailVisible(false)}
-        width={500}
+        width={800}
       >
-        <pre style={{ whiteSpace: 'pre-wrap' }}>{detailContent}</pre>
+        <p><strong>Mô tả:</strong> {detailData.moTa}</p>
+        <p><strong>Danh sách nhiệm vụ:</strong></p>
+        <Table dataSource={detailData.tasks} columns={taskColumns} rowKey="id" pagination={false} />
       </Modal>
     </ConfigProvider>
   );
