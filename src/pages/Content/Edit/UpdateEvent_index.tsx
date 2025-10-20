@@ -13,7 +13,7 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import { addDoc, collection, deleteDoc, doc, getDocs, updateDoc } from 'firebase/firestore';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { db } from '../../../../config/firebaseConfig';
 
 export type EventItem = {
@@ -49,6 +49,7 @@ const UpdateEventModal: React.FC<Props> = ({
 }) => {
   const [form] = Form.useForm();
   const loai = Form.useWatch('loai', form);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -77,25 +78,27 @@ const UpdateEventModal: React.FC<Props> = ({
   }, [eventData, form, visible]);
 
   const handleSubmit = async () => {
+    if (loading) return;
+    setLoading(true);
     try {
       const values = await form.validateFields();
       let thoiGianBatDau = 0;
       let thoiGianKetThuc = 0;
 
       if (values.loai === 0 || values.loai === 1) {
-        // Đối với loại sự kiện vĩnh viễn: lưu giá trị 1 và 2 trên Firebase
-        thoiGianBatDau = 1;
-        thoiGianKetThuc = 2;
+        // Đối với loại sự kiện vĩnh viễn: lưu giá trị thời gian ảo dưới dạng milliseconds
+        thoiGianBatDau = new Date(2000, 0, 1).getTime();
+        thoiGianKetThuc = new Date(9999, 0, 1).getTime();
       } else {
-        thoiGianBatDau = Math.floor(values.thoiGianBatDau.valueOf() / 1000);
-        thoiGianKetThuc = Math.floor(values.thoiGianKetThuc.valueOf() / 1000);
+        thoiGianBatDau = values.thoiGianBatDau.valueOf();
+        thoiGianKetThuc = values.thoiGianKetThuc.valueOf();
         if (thoiGianBatDau > thoiGianKetThuc) {
           message.error('Thời gian kết thúc phải sau thời gian bắt đầu!');
           return;
         }
         // Kiểm tra nếu sự kiện đang "Đang diễn ra" thì không cho phép thay đổi thời gian bắt đầu
         if (eventData?.tinhTrang === 'Đang diễn ra') {
-          const originalStartTime = Math.floor(eventData.thoiGianBatDau.getTime() / 1000);
+          const originalStartTime = eventData.thoiGianBatDau.getTime();
           if (thoiGianBatDau !== originalStartTime) {
             message.error('Không thể thay đổi thời gian bắt đầu khi sự kiện đang diễn ra!');
             return;
@@ -159,6 +162,8 @@ const UpdateEventModal: React.FC<Props> = ({
     } catch (error) {
       console.error(error);
       message.error('Lưu sự kiện thất bại!');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -179,7 +184,7 @@ const UpdateEventModal: React.FC<Props> = ({
             <Select.Option value="SoTranThang">SoTranThang</Select.Option>
             <Select.Option value="ChuoiThang">ChuoiThang</Select.Option>
             <Select.Option value="SoTienNap">SoTienNap</Select.Option>
-            <Select.Option value="TongThoiGianChoi">TongThoiGianChoi</Select.Option>
+            <Select.Option value="ThoiGianChoi">ThoiGianChoi</Select.Option>
             <Select.Option value="NhanMienPhi">NhanMienPhi</Select.Option>
           </Select>
         </Form.Item>
@@ -328,7 +333,7 @@ const UpdateEventModal: React.FC<Props> = ({
             <Button onClick={onClose}>Hủy</Button>
           </Col>
           <Col>
-            <Button type="primary" onClick={handleSubmit}>
+            <Button type="primary" onClick={handleSubmit} loading={loading}>
               Lưu
             </Button>
           </Col>

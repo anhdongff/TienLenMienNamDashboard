@@ -6,7 +6,7 @@ import {
 import { Button, ConfigProvider, DatePicker, message, Space } from 'antd';
 import viVN from 'antd/es/locale/vi_VN';
 import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, type Key } from 'react';
 import { db } from '../../../../config/firebaseConfig';
 import UpdateGiftcodeModal, {
   type Giftcode,
@@ -19,7 +19,7 @@ const GiftcodePage: React.FC = () => {
     undefined,
   );
   const [selectedRows, setSelectedRows] = useState<Giftcode[]>([]);
-
+  const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([]);
   // Lấy dữ liệu từ Firebase
   const fetchGiftcodes = async (params?: any) => {
     try {
@@ -118,6 +118,7 @@ const GiftcodePage: React.FC = () => {
         selectedRows.map((r) => deleteDoc(doc(db, 'MaQuaTang', r.code))),
       );
       message.success('Xóa thành công!');
+      setSelectedRowKeys([]);
       setSelectedRows([]);
       actionRef.current?.reload();
     } catch (error) {
@@ -236,7 +237,13 @@ const GiftcodePage: React.FC = () => {
         actionRef={actionRef}
         rowKey="id"
         columns={columns}
-        rowSelection={{ onChange: (_, rows) => setSelectedRows(rows) }}
+        rowSelection={{
+        selectedRowKeys,
+          onChange: (keys: Key[], rows: Giftcode[]) => {
+            setSelectedRowKeys(keys);
+            setSelectedRows(rows);
+          },
+        }}
         toolBarRender={() => [
           <Space key="toolbar">
             <Button

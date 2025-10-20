@@ -11,7 +11,7 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { db } from '../../../../config/firebaseConfig';
 
 export type Giftcode = {
@@ -39,6 +39,7 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
   onUpdate,
 }) => {
   const [form] = Form.useForm();
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (giftcodeData) {
@@ -58,6 +59,8 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
   }, [giftcodeData, form]);
 
   const handleSubmit = async () => {
+    if (loading) return;
+    setLoading(true);
     try {
       const values = await form.validateFields();
 
@@ -114,6 +117,8 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
     } catch (error) {
       console.error(error);
       message.error('Lưu Giftcode thất bại!');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -207,7 +212,7 @@ const UpdateGiftcodeModal: React.FC<Props> = ({
             <Button onClick={onClose}>Hủy</Button>
           </Col>
           <Col>
-            <Button type="primary" onClick={handleSubmit}>
+            <Button type="primary" onClick={handleSubmit} loading={loading}>
               Lưu
             </Button>
           </Col>
