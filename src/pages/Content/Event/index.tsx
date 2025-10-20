@@ -6,13 +6,14 @@ import {
 import { Button, ConfigProvider, Modal, message, Space, Table } from 'antd';
 import viVN from 'antd/es/locale/vi_VN';
 import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, type Key } from 'react';
 import { db } from '../../../../config/firebaseConfig';
 import UpdateEventModal, { type EventItem, type TaskItem } from '../Edit/UpdateEvent_index';
 
 const EventPage: React.FC = () => {
   const actionRef = useRef<ActionType>(null);
   const [selectedRows, setSelectedRows] = useState<EventItem[]>([]);
+  const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingEvent, setEditingEvent] = useState<EventItem | undefined>(undefined);
   const [detailVisible, setDetailVisible] = useState(false);
@@ -23,7 +24,7 @@ const EventPage: React.FC = () => {
     try {
       const q = query(collection(db, 'SuKien'), where('TrangThai', '==', 1));
       const snapshot = await getDocs(q);
-      const currentTime = Math.floor(Date.now() / 1000); // seconds
+      const currentTime = Date.now(); // milliseconds
       let data: EventItem[] = snapshot.docs.map((docSnap) => {
         const d = docSnap.data();
         let startTime: Date;
@@ -33,8 +34,8 @@ const EventPage: React.FC = () => {
           startTime = new Date(2000, 0, 1);
           endTime = new Date(9999, 0, 1);
         } else {
-          startTime = d.ThoiGianBatDau ? new Date(d.ThoiGianBatDau * 1000) : new Date(0);
-          endTime = d.ThoiGianKetThuc ? new Date(d.ThoiGianKetThuc * 1000) : new Date(0);
+          startTime = d.ThoiGianBatDau ? new Date(d.ThoiGianBatDau) : new Date(0);
+          endTime = d.ThoiGianKetThuc ? new Date(d.ThoiGianKetThuc) : new Date(0);
         }
         let tinhTrang = 'Đang diễn ra';
         if (d.Loai === 2) {
@@ -114,6 +115,7 @@ const EventPage: React.FC = () => {
             rows.map((r) => updateDoc(doc(db, 'SuKien', r.id), { TrangThai: 0 })),
           );
           message.success('Đã xóa thành công!');
+          setSelectedRowKeys([]);
           setSelectedRows([]);
           actionRef.current?.reload();
         } catch (error) {
@@ -273,7 +275,13 @@ const EventPage: React.FC = () => {
         columns={columns}
         request={fetchEvents}
         pagination={{ pageSize: 5 }}
-        rowSelection={{ onChange: (_, rows) => setSelectedRows(rows) }}
+        rowSelection={{
+          selectedRowKeys,
+          onChange: (keys: Key[], rows: EventItem[]) => {
+            setSelectedRowKeys(keys);
+            setSelectedRows(rows);
+          },
+        }}
         search={{
           labelWidth: 'auto',
           resetText: 'Đặt lại',
