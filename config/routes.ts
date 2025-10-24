@@ -99,6 +99,14 @@ export default [
     layout: false,
     path: './*',
   },
+  // Mạnh: cấu hình route trang player
+  {
+    name: 'Quản lý người chơi',
+    icon: 'TeamOutlined',
+    path: '/Player',
+    access: 'canUser',
+    component: './Player/index',
+  },
   // Thành: cấu hình route trang content
   {
     path: '/Content',
