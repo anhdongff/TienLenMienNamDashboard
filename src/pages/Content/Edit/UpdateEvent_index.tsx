@@ -12,7 +12,14 @@ import {
   Table,
 } from 'antd';
 import dayjs from 'dayjs';
-import { addDoc, collection, deleteDoc, doc, getDocs, updateDoc } from 'firebase/firestore';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  updateDoc,
+} from 'firebase/firestore';
 import React, { useEffect, useState } from 'react';
 import { db } from '../../../../config/firebaseConfig';
 
@@ -54,7 +61,9 @@ const UpdateEventModal: React.FC<Props> = ({
   useEffect(() => {
     const loadData = async () => {
       if (eventData) {
-        const tasksSnapshot = await getDocs(collection(db, 'SuKien', eventData.id, 'DanhSachNhiemVu'));
+        const tasksSnapshot = await getDocs(
+          collection(db, 'SuKien', eventData.id, 'DanhSachNhiemVu'),
+        );
         const tasks = tasksSnapshot.docs.map((docSnap) => ({
           id: docSnap.id,
           loai: docSnap.data().Loai,
@@ -82,9 +91,15 @@ const UpdateEventModal: React.FC<Props> = ({
     setLoading(true);
     try {
       const values = await form.validateFields();
+      const danhSachNhiemVu = values.danhSachNhiemVu || [];
+
+      // Kiểm tra bắt buộc có ít nhất 1 nhiệm vụ khi thêm mới
+      if (!eventData && danhSachNhiemVu.length === 0) {
+        message.error('Vui lòng thêm ít nhất một nhiệm vụ cho sự kiện mới!');
+        return;
+      }
       let thoiGianBatDau = 0;
       let thoiGianKetThuc = 0;
-
       if (values.loai === 0 || values.loai === 1) {
         // Đối với loại sự kiện vĩnh viễn: lưu giá trị thời gian ảo dưới dạng milliseconds
         thoiGianBatDau = new Date(2000, 0, 1).getTime();
@@ -100,13 +115,16 @@ const UpdateEventModal: React.FC<Props> = ({
         if (eventData?.tinhTrang === 'Đang diễn ra') {
           const originalStartTime = eventData.thoiGianBatDau.getTime();
           if (thoiGianBatDau !== originalStartTime) {
-            message.error('Không thể thay đổi thời gian bắt đầu khi sự kiện đang diễn ra!');
+            message.error(
+              'Không thể thay đổi thời gian bắt đầu khi sự kiện đang diễn ra!',
+            );
             return;
           }
         }
       }
 
       const data = {
+        Id: '',
         TieuDe: values.tieuDe,
         Loai: values.loai,
         ThoiGianBatDau: thoiGianBatDau,
@@ -115,44 +133,61 @@ const UpdateEventModal: React.FC<Props> = ({
         TrangThai: 1,
       };
 
-      const danhSachNhiemVu = values.danhSachNhiemVu || [];
-
       if (eventData) {
         // Cập nhật sự kiện
         const docRef = doc(db, 'SuKien', eventData.id);
+        data.Id = eventData.id;
         await updateDoc(docRef, data);
         // Xử lý nhiệm vụ: xóa cũ, thêm mới
-        const tasksCollection = collection(db, 'SuKien', eventData.id, 'DanhSachNhiemVu');
+        const tasksCollection = collection(
+          db,
+          'SuKien',
+          eventData.id,
+          'DanhSachNhiemVu',
+        );
         const existingTasks = await getDocs(tasksCollection);
         await Promise.all(existingTasks.docs.map((d) => deleteDoc(d.ref)));
         await Promise.all(
-          danhSachNhiemVu.map((task: TaskItem) =>
-            addDoc(tasksCollection, {
+          danhSachNhiemVu.map(async (task: TaskItem) => {
+            const taskDocRef = await addDoc(tasksCollection, {
+              Id: '',
               IdSuKien: eventData.id,
               Loai: task.loai,
               GiaTri: task.giaTri,
               NoiDung: task.noiDung,
               PhanThuong: task.phanThuong,
-            }),
-          ),
+            });
+            await updateDoc(taskDocRef, { Id: taskDocRef.id });
+          }),
         );
         message.success('Cập nhật sự kiện thành công!');
       } else {
         // Thêm sự kiện mới
-        const docRef = await addDoc(collection(db, 'SuKien'), data);
+        const docRef = await addDoc(collection(db, 'SuKien'), {
+          ...data,
+          Id: '',
+        });
         const newId = docRef.id;
+        await updateDoc(docRef, { Id: newId });
         // Thêm nhiệm vụ
-        const tasksCollection = collection(db, 'SuKien', newId, 'DanhSachNhiemVu');
+        const tasksCollection = collection(
+          db,
+          'SuKien',
+          newId,
+          'DanhSachNhiemVu',
+        );
         await Promise.all(
-          danhSachNhiemVu.map((task: TaskItem) =>
-            addDoc(tasksCollection, {
+          danhSachNhiemVu.map(async (task: TaskItem) => {
+            const taskDocRef = await addDoc(tasksCollection, {
+              Id: '',
               IdSuKien: newId,
               Loai: task.loai,
               GiaTri: task.giaTri,
               NoiDung: task.noiDung,
               PhanThuong: task.phanThuong,
-            }),
-          ),
+            });
+            await updateDoc(taskDocRef, { Id: taskDocRef.id });
+          }),
         );
         message.success('Thêm sự kiện thành công!');
       }
@@ -212,7 +247,10 @@ const UpdateEventModal: React.FC<Props> = ({
           rules={[{ required: true, message: 'Vui lòng nhập nội dung!' }]}
           style={{ marginBottom: 0 }}
         >
-          <Input.TextArea placeholder="Mô tả nhiệm vụ" autoSize={{ minRows: 1, maxRows: 6 }} />
+          <Input.TextArea
+            placeholder="Mô tả nhiệm vụ"
+            autoSize={{ minRows: 1, maxRows: 6 }}
+          />
         </Form.Item>
       ),
     },
@@ -232,7 +270,11 @@ const UpdateEventModal: React.FC<Props> = ({
     {
       title: 'Tùy chọn',
       render: (_: any, record: any, index: number) => (
-        <Button danger onClick={() => record.onRemove(index)} style={{ marginBottom: 0 }}>
+        <Button
+          danger
+          onClick={() => record.onRemove(index)}
+          style={{ marginBottom: 0 }}
+        >
           Xóa
         </Button>
       ),
@@ -265,7 +307,9 @@ const UpdateEventModal: React.FC<Props> = ({
               rules={[{ required: true, message: 'Vui lòng chọn loại!' }]}
             >
               <Select>
-                <Select.Option value={0}>Vĩnh viễn(reset theo ngày)</Select.Option>
+                <Select.Option value={0}>
+                  Vĩnh viễn(reset theo ngày)
+                </Select.Option>
                 <Select.Option value={1}>Vĩnh viễn</Select.Option>
                 <Select.Option value={2}>Theo thời gian</Select.Option>
               </Select>
@@ -280,10 +324,17 @@ const UpdateEventModal: React.FC<Props> = ({
                 label="Thời gian bắt đầu"
                 name="thoiGianBatDau"
                 rules={[
-                  { required: true, message: 'Vui lòng chọn thời gian bắt đầu!' },
+                  {
+                    required: true,
+                    message: 'Vui lòng chọn thời gian bắt đầu!',
+                  },
                 ]}
               >
-                <DatePicker showTime style={{ width: '100%' }} disabled={eventData?.tinhTrang === 'Đang diễn ra'} />
+                <DatePicker
+                  showTime
+                  style={{ width: '100%' }}
+                  disabled={eventData?.tinhTrang === 'Đang diễn ra'}
+                />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -291,7 +342,10 @@ const UpdateEventModal: React.FC<Props> = ({
                 label="Thời gian kết thúc"
                 name="thoiGianKetThuc"
                 rules={[
-                  { required: true, message: 'Vui lòng chọn thời gian kết thúc!' },
+                  {
+                    required: true,
+                    message: 'Vui lòng chọn thời gian kết thúc!',
+                  },
                 ]}
               >
                 <DatePicker showTime style={{ width: '100%' }} />
@@ -314,14 +368,22 @@ const UpdateEventModal: React.FC<Props> = ({
               <h3>Danh sách nhiệm vụ</h3>
               <Table
                 dataSource={fields}
-                columns={taskColumns.map(col => ({
+                columns={taskColumns.map((col) => ({
                   ...col,
-                  render: col.render ? (text, record, index) => col.render(text, { ...record, onRemove: remove }, index) : undefined,
+                  render: col.render
+                    ? (text, record, index) =>
+                        col.render(text, { ...record, onRemove: remove }, index)
+                    : undefined,
                 }))}
                 rowKey={(record) => record.key}
                 pagination={false}
               />
-              <Button type="dashed" onClick={() => add()} block style={{ marginTop: 16 }}>
+              <Button
+                type="dashed"
+                onClick={() => add()}
+                block
+                style={{ marginTop: 16 }}
+              >
                 + Thêm nhiệm vụ
               </Button>
             </>
