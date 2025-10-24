@@ -5,19 +5,34 @@ import {
 } from '@ant-design/pro-components';
 import { Button, ConfigProvider, Modal, message, Space, Table } from 'antd';
 import viVN from 'antd/es/locale/vi_VN';
-import { collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
-import React, { useRef, useState, type Key } from 'react';
+import {
+  collection,
+  doc,
+  getDocs,
+  query,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import React, { type Key, useRef, useState } from 'react';
 import { db } from '../../../../config/firebaseConfig';
-import UpdateEventModal, { type EventItem, type TaskItem } from '../Edit/UpdateEvent_index';
+import UpdateEventModal, {
+  type EventItem,
+  type TaskItem,
+} from '../Edit/UpdateEvent_index';
 
 const EventPage: React.FC = () => {
   const actionRef = useRef<ActionType>(null);
   const [selectedRows, setSelectedRows] = useState<EventItem[]>([]);
   const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
-  const [editingEvent, setEditingEvent] = useState<EventItem | undefined>(undefined);
+  const [editingEvent, setEditingEvent] = useState<EventItem | undefined>(
+    undefined,
+  );
   const [detailVisible, setDetailVisible] = useState(false);
-  const [detailData, setDetailData] = useState<{ moTa: string; tasks: TaskItem[] }>({ moTa: '', tasks: [] });
+  const [detailData, setDetailData] = useState<{
+    moTa: string;
+    tasks: TaskItem[];
+  }>({ moTa: '', tasks: [] });
 
   // Lấy dữ liệu từ Firebase với filter, chỉ lấy TrangThai = 1
   const fetchEvents = async (params?: any) => {
@@ -34,8 +49,12 @@ const EventPage: React.FC = () => {
           startTime = new Date(2000, 0, 1);
           endTime = new Date(9999, 0, 1);
         } else {
-          startTime = d.ThoiGianBatDau ? new Date(d.ThoiGianBatDau) : new Date(0);
-          endTime = d.ThoiGianKetThuc ? new Date(d.ThoiGianKetThuc) : new Date(0);
+          startTime = d.ThoiGianBatDau
+            ? new Date(d.ThoiGianBatDau)
+            : new Date(0);
+          endTime = d.ThoiGianKetThuc
+            ? new Date(d.ThoiGianKetThuc)
+            : new Date(0);
         }
         let tinhTrang = 'Đang diễn ra';
         if (d.Loai === 2) {
@@ -79,7 +98,10 @@ const EventPage: React.FC = () => {
       if (params?.thoiGianBatDau) {
         data = data.filter((item) => {
           if (item.loai === 0 || item.loai === 1) return false;
-          return item.thoiGianBatDau.toDateString() === new Date(params.thoiGianBatDau).toDateString();
+          return (
+            item.thoiGianBatDau.toDateString() ===
+            new Date(params.thoiGianBatDau).toDateString()
+          );
         });
       }
 
@@ -87,12 +109,17 @@ const EventPage: React.FC = () => {
       if (params?.thoiGianKetThuc) {
         data = data.filter((item) => {
           if (item.loai === 0 || item.loai === 1) return false;
-          return item.thoiGianKetThuc.toDateString() === new Date(params.thoiGianKetThuc).toDateString();
+          return (
+            item.thoiGianKetThuc.toDateString() ===
+            new Date(params.thoiGianKetThuc).toDateString()
+          );
         });
       }
 
       // Sắp xếp theo Thời gian bắt đầu tăng dần
-      data.sort((a, b) => a.thoiGianBatDau.getTime() - b.thoiGianBatDau.getTime());
+      data.sort(
+        (a, b) => a.thoiGianBatDau.getTime() - b.thoiGianBatDau.getTime(),
+      );
 
       return { data, success: true, total: data.length };
     } catch (error) {
@@ -112,7 +139,9 @@ const EventPage: React.FC = () => {
       onOk: async () => {
         try {
           await Promise.all(
-            rows.map((r) => updateDoc(doc(db, 'SuKien', r.id), { TrangThai: 0 })),
+            rows.map((r) =>
+              updateDoc(doc(db, 'SuKien', r.id), { TrangThai: 0 }),
+            ),
           );
           message.success('Đã xóa thành công!');
           setSelectedRowKeys([]);
@@ -129,7 +158,9 @@ const EventPage: React.FC = () => {
   // Xem chi tiết: MoTa và bảng DanhSachNhiemVu
   const handleDetail = async (record: EventItem) => {
     try {
-      const tasksSnapshot = await getDocs(collection(db, 'SuKien', record.id, 'DanhSachNhiemVu'));
+      const tasksSnapshot = await getDocs(
+        collection(db, 'SuKien', record.id, 'DanhSachNhiemVu'),
+      );
       const tasks: TaskItem[] = tasksSnapshot.docs.map((docSnap) => ({
         id: docSnap.id,
         loai: docSnap.data().Loai || '',
@@ -176,7 +207,8 @@ const EventPage: React.FC = () => {
       title: 'Thời Gian Kết Thúc',
       dataIndex: 'thoiGianKetThuc',
       valueType: 'dateTime',
-      sorter: (a, b) => a.thoiGianKetThuc.getTime() - b.thoiGianKetThuc.getTime(),
+      sorter: (a, b) =>
+        a.thoiGianKetThuc.getTime() - b.thoiGianKetThuc.getTime(),
       render: (_, r) => {
         if (r.loai === 0 || r.loai === 1) return 'Vĩnh viễn';
         return r.thoiGianKetThuc.toLocaleString();
@@ -274,7 +306,7 @@ const EventPage: React.FC = () => {
         rowKey="id"
         columns={columns}
         request={fetchEvents}
-        pagination={{ pageSize: 5 }}
+        pagination={{ pageSize: 7 }}
         rowSelection={{
           selectedRowKeys,
           onChange: (keys: Key[], rows: EventItem[]) => {
@@ -322,9 +354,18 @@ const EventPage: React.FC = () => {
         onCancel={() => setDetailVisible(false)}
         width={800}
       >
-        <p><strong>Mô tả:</strong> {detailData.moTa}</p>
-        <p><strong>Danh sách nhiệm vụ:</strong></p>
-        <Table dataSource={detailData.tasks} columns={taskColumns} rowKey="id" pagination={false} />
+        <p>
+          <strong>Mô tả:</strong> {detailData.moTa}
+        </p>
+        <p>
+          <strong>Danh sách nhiệm vụ:</strong>
+        </p>
+        <Table
+          dataSource={detailData.tasks}
+          columns={taskColumns}
+          rowKey="id"
+          pagination={false}
+        />
       </Modal>
     </ConfigProvider>
   );
