@@ -1,7 +1,6 @@
 ﻿import { access } from 'fs';
-import route from 'mock/route';
 import path from 'path';
-import component from '@/locales/bn-BD/component';
+import component from '@/locales/vn-VN/component';
 
 /**
  * @name Cấu hình tuyến đường umi
@@ -67,29 +66,7 @@ export default [
     ],
   },
   
-  {
-    path: '/admin',
-    name: 'admin',
-    icon: 'crown',
-    access: 'canAdmin',
-    routes: [
-      {
-        path: '/admin',
-        redirect: '/admin/sub-page',
-      },
-      {
-        path: '/admin/sub-page',
-        name: 'sub-page',
-        component: './Admin',
-      },
-    ],
-  },
-  {
-    name: 'list.table-list',
-    icon: 'table',
-    path: '/list',
-    component: './table-list',
-  },
+  
   {
     path: '/',
     redirect: '/welcome',
