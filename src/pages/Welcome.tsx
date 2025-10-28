@@ -4,21 +4,14 @@ import { Card, theme } from 'antd';
 import React from 'react';
 
 /**
- * Mỗi thẻ riêng lẻ, được tách thành thành phần để tái sử dụng kiểu
- * @param title Tiêu đề của thẻ
- * @param index Số thứ tự của thẻ
- * @param desc Mô tả của thẻ
- * @param href Liên kết đến tài liệu
- * @returns
+ * Thẻ thông tin chức năng trong trang chào mừng
  */
 const InfoCard: React.FC<{
   title: string;
   index: number;
   desc: string;
-  href: string;
-}> = ({ title, href, index, desc }) => {
+}> = ({ title, index, desc }) => {
   const { useToken } = theme;
-
   const { token } = useToken();
 
   return (
@@ -31,29 +24,28 @@ const InfoCard: React.FC<{
         color: token.colorTextSecondary,
         lineHeight: '22px',
         padding: '16px 19px',
-        minWidth: '220px',
+        minWidth: '240px',
         flex: 1,
       }}
     >
       <div
         style={{
           display: 'flex',
-          gap: '4px',
+          gap: '8px',
           alignItems: 'center',
+          marginBottom: 8,
         }}
       >
         <div
           style={{
-            width: 48,
-            height: 48,
-            lineHeight: '22px',
-            backgroundSize: '100%',
+            width: 40,
+            height: 40,
+            borderRadius: '8px',
             textAlign: 'center',
-            padding: '8px 16px 16px 12px',
-            color: '#FFF',
+            lineHeight: '40px',
             fontWeight: 'bold',
-            backgroundImage:
-              "url('https://gw.alipayobjects.com/zos/bmw-prod/daaf8d50-8e6d-4251-905d-676a24ddfa12.svg')",
+            color: '#fff',
+            backgroundColor: token.colorPrimary,
           }}
         >
           {index}
@@ -61,37 +53,25 @@ const InfoCard: React.FC<{
         <div
           style={{
             fontSize: '16px',
-            color: token.colorText,
-            paddingBottom: 8,
+            color: token.colorTextHeading,
+            fontWeight: 500,
           }}
         >
           {title}
         </div>
       </div>
-      <div
-        style={{
-          fontSize: '14px',
-          color: token.colorTextSecondary,
-          textAlign: 'justify',
-          lineHeight: '22px',
-          marginBottom: 8,
-        }}
-      >
-        {desc}
-      </div>
-      <a href={href} target="_blank" rel="noopener noreferrer">
-        Tìm hiểu thêm →
-      </a>
+      <div style={{ textAlign: 'justify' }}>{desc}</div>
     </div>
   );
 };
 
 /**
- * Thành phần trang chào mừng
+ * Trang chào mừng của hệ thống quản trị game đánh bài online
  */
 const Welcome: React.FC = () => {
   const { token } = theme.useToken();
   const { initialState } = useModel('@@initialState');
+
   return (
     <PageContainer>
       <Card
@@ -101,44 +81,45 @@ const Welcome: React.FC = () => {
         bodyStyle={{
           backgroundImage:
             initialState?.settings?.navTheme === 'realDark'
-              ? 'background-image: linear-gradient(75deg, #1A1B1F 0%, #191C1F 100%)'
-              : 'background-image: linear-gradient(75deg, #FAFAFA 0%, #F5F5F5 100%)',
+              ? 'linear-gradient(75deg, #1A1B1F 0%, #191C1F 100%)'
+              : 'linear-gradient(75deg, #FAFAFA 0%, #F5F5F5 100%)',
         }}
       >
         <div
           style={{
             backgroundPosition: '100% -30%',
             backgroundRepeat: 'no-repeat',
-            backgroundSize: '274px auto',
+            backgroundSize: '300px auto',
             backgroundImage:
               "url('https://gw.alipayobjects.com/mdn/rms_a9745b/afts/img/A*BuFmQqsB2iAAAAAAAAAAAAAAARQnAQ')",
           }}
         >
           <div
             style={{
-              fontSize: '20px',
+              fontSize: '22px',
               color: token.colorTextHeading,
+              fontWeight: 600,
             }}
           >
-            Chào mừng sử dụng Ant Design Pro
+            Chào mừng đến với Hệ thống Quản trị Game Đánh Bài Online
           </div>
           <p
             style={{
-              fontSize: '14px',
+              fontSize: '15px',
               color: token.colorTextSecondary,
-              lineHeight: '22px',
+              lineHeight: '24px',
               marginTop: 16,
               marginBottom: 32,
-              width: '65%',
+              width: '70%',
+              textAlign: 'justify',
             }}
           >
-            Ant Design Pro là một giải pháp khung tích hợp umi, Ant Design và
-            ProComponents. Dựa trên các quy tắc thiết kế và thành phần cơ bản,
-            nó tiếp tục xây dựng, tinh chỉnh các mẫu điển hình/thành phần kinh
-            doanh/tài nguyên thiết kế bổ sung, nâng cao hơn nữa trải nghiệm của
-            'người dùng' và 'nhà thiết kế' trong quá trình phát triển sản phẩm
-            trung và hậu kỳ cấp doanh nghiệp.
+            Đây là trang quản trị được phát triển nhằm hỗ trợ đội ngũ vận hành 
+            quản lý toàn bộ hệ thống game đánh bài trực tuyến. 
+            Trang web cung cấp các công cụ theo dõi người chơi, quản lý sự kiện, 
+            xử lý giao dịch, chăm sóc khách hàng và quản trị tài khoản một cách hiệu quả.
           </p>
+
           <div
             style={{
               display: 'flex',
@@ -148,21 +129,23 @@ const Welcome: React.FC = () => {
           >
             <InfoCard
               index={1}
-              href="https://umijs.org/docs/introduce/introduce"
-              title="Tìm hiểu về umi"
-              desc="umi là một khung ứng dụng frontend cấp doanh nghiệp có thể mở rộng, dựa trên tuyến đường, hỗ trợ cả tuyến đường cấu hình và tuyến đường quy ước, đảm bảo chức năng tuyến đường đầy đủ và mở rộng chức năng dựa trên điều này."
+              title="Quản lý người chơi"
+              desc="Xem, tìm kiếm và quản lý thông tin người chơi trong hệ thống, bao gồm trạng thái tài khoản, lịch sử đăng nhập và hoạt động trong game."
             />
             <InfoCard
               index={2}
-              title="Tìm hiểu về Ant Design"
-              href="https://ant.design"
-              desc="Ant Design là thư viện thành phần giao diện React dựa trên hệ thống thiết kế Ant Design, chủ yếu được sử dụng để phát triển các sản phẩm trung và hậu kỳ cấp doanh nghiệp."
+              title="Quản lý nội dung"
+              desc="Tạo và chỉnh sửa các sự kiện trong game, quản lý hệ thống giftcode, giúp duy trì và phát triển nội dung trò chơi."
             />
             <InfoCard
               index={3}
-              title="Tìm hiểu về Pro Components"
-              href="https://procomponents.ant.design"
-              desc="ProComponents là các thành phần mẫu được trừu tượng hóa cao dựa trên Ant Design, với ý tưởng phát triển một thành phần là một trang, mang lại trải nghiệm tốt hơn cho phát triển trung và hậu kỳ."
+              title="Quản lý tài chính"
+              desc="Theo dõi lịch sử nạp rút, doanh thu và các giao dịch trong hệ thống nhằm đảm bảo tính minh bạch và an toàn tài chính."
+            />
+            <InfoCard
+              index={4}
+              title="Chăm sóc khách hàng"
+              desc="Xử lý phản hồi và hỗ trợ người chơi nhanh chóng, đảm bảo trải nghiệm người dùng tốt nhất trong quá trình tham gia trò chơi."
             />
           </div>
         </div>
