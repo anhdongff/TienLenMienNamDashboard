@@ -1,5 +1,4 @@
 ﻿import { access } from 'fs';
-import route from 'mock/route';
 import path from 'path';
 import component from '@/locales/vn-VN/component';
 

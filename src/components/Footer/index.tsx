@@ -16,7 +16,7 @@ const Footer: React.FC = () => {
         {
           key: 'Ant Design Pro',
           title: 'Website nhóm phát triển Tiến Lên Miền Nam',
-          href: 'https://hentaiz.bot/',
+          href: 'https://github.com/Tuanngoc21/tienLenmn',
           blankTarget: true,
         },
         // {
