@@ -45,7 +45,7 @@ const Finance: React.FC = () => {
       // Tìm kiếm theo mã giao dịch
       if (params?.maGiaoDich) {
         data = data.filter((item) =>
-          item.maGiaoDich.toLowerCase().includes(params.maGiaoDich.toLowerCase()),
+          String(item.maGiaoDich).toLowerCase().includes(params.maGiaoDich.toLowerCase()),
         );
       }
 
