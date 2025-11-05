@@ -1,393 +1,544 @@
-import { StatisticCard, ProCard } from '@ant-design/pro-components';
-import { Row, Col, Table, Tag, Avatar, Progress } from 'antd';
-import { Line, Column } from '@ant-design/plots';
-import { useState, useEffect } from 'react';
-import { request } from '@umijs/max';
+import React, { useState, useEffect } from 'react';
+import { Card, Row, Col, Statistic, Table, DatePicker, Space, message, Button, Segmented } from 'antd';
+import { UserOutlined, DollarOutlined, TransactionOutlined, CalendarOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Column } from '@ant-design/plots';
+import { collection, getDocs, Timestamp } from 'firebase/firestore';
+import { db } from '../../../config/firebaseConfig';
+import dayjs from 'dayjs';
 
-const { Statistic } = StatisticCard;
+const { RangePicker } = DatePicker;
 
-// Định nghĩa types
-interface DashboardStats {
-  totalPlayers: number;
-  onlinePlayers: number;
-  peakOnlinePlayers: number;
-  monthlyRevenue: number;
-  todayTransactions: number;
-  activeRooms: number;
-  totalRooms: number;
-  avgGameDuration: number;
-  totalGamesPlayed: number;
-  todayGamesPlayed: number;
-  growthRate: {
-    players: number;
-    revenue: number;
-    transactions: number;
-    gamesPlayed: number;
+interface TaiKhoan {
+  Email: string;
+  IdGame: string;
+  TenDangNhap: string;
+  Tien: number;
+  TrangThai: boolean;
+  ThongSoNguoiChoi: {
+    SoTienDaKiem: number;
+    TongSoTran: number;
+    SoTranThang: number;
   };
 }
 
-interface RevenueDataItem {
-  month: string;
-  revenue: number;
-  transactions: number;
-  players: number;
-  gamesPlayed: number;
-  avgBet: number;
+interface GiaoDich {
+  MaGiaoDichZaloPay?: number;
+  PhuongThuc?: string;
+  SoTien?: number;
+  ThoiGianHoanThanh?: number | Timestamp;
+  ThoiGianTao?: number | Timestamp;
+  TrangThai?: string;
+  UserId?: string;
 }
 
-interface PlayersDataItem {
-  time: string;
-  players: number;
-  newPlayers: number;
-  activeRooms: number;
-  gamesStarted: number;
+interface DoanhThuTheoNgay {
+  ngay: string;
+  soTien: number;
+  soGiaoDich: number;
 }
 
-interface TopPlayer {
-  rank: number;
-  userId: string;
-  username: string;
-  totalWin: number;
-  gamesWon: number;
-  gamesPlayed: number;
-  winRate: number;
-  level: string;
-  avatar: string;
-}
+type TimeRangeType = '7days' | '30days' | '90days' | 'custom';
 
-interface Transaction {
-  id: string;
-  userId: string;
-  username: string;
-  amount: number;
-  type: string;
-  status: string;
-  roomType: string;
-  method: string;
-  datetime: string;
-}
-
-const ReportsDashboard = () => {
-  // States
-  const [dashboardStats, setDashboardStats] = useState<DashboardStats | null>(null);
-  const [revenueData, setRevenueData] = useState<RevenueDataItem[]>([]);
-  const [playersData, setPlayersData] = useState<PlayersDataItem[]>([]);
-  const [topPlayers, setTopPlayers] = useState<TopPlayer[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+const StatisticsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
-
-  // Fetch data functions
-  const fetchDashboardStats = async () => {
-    try {
-      const response = await request('/api/dashboard/stats');
-      if (response.success) {
-        setDashboardStats(response.data);
-      }
-    } catch (error) {
-      console.error('Error fetching dashboard stats:', error);
-    }
-  };
-
-  const fetchRevenueData = async () => {
-    try {
-      const response = await request('/api/dashboard/revenue');
-      if (response.success) {
-        setRevenueData(response.data);
-      }
-    } catch (error) {
-      console.error('Error fetching revenue data:', error);
-    }
-  };
-
-  const fetchPlayersData = async () => {
-    try {
-      const response = await request('/api/dashboard/players');
-      if (response.success) {
-        setPlayersData(response.data);
-      }
-    } catch (error) {
-      console.error('Error fetching players data:', error);
-    }
-  };
-
-  const fetchTopPlayers = async () => {
-    try {
-      const response = await request('/api/dashboard/top-players');
-      if (response.success) {
-        setTopPlayers(response.data);
-      }
-    } catch (error) {
-      console.error('Error fetching top players:', error);
-    }
-  };
-
-  const fetchTransactions = async () => {
-    try {
-      const response = await request('/api/dashboard/transactions');
-      if (response.success) {
-        setTransactions(response.data);
-      }
-    } catch (error) {
-      console.error('Error fetching transactions:', error);
-    }
-  };
-
-  // Load all data
-  const loadAllData = async () => {
-    setLoading(true);
-    await Promise.all([
-      fetchDashboardStats(),
-      fetchRevenueData(),
-      fetchPlayersData(),
-      fetchTopPlayers(),
-      fetchTransactions()
-    ]);
-    setLoading(false);
-  };
+  const [tongNguoiChoi, setTongNguoiChoi] = useState(0);
+  const [tongDoanhThu, setTongDoanhThu] = useState(0);
+  const [tongGiaoDich, setTongGiaoDich] = useState(0);
+  const [doanhThuTheoNgay, setDoanhThuTheoNgay] = useState<DoanhThuTheoNgay[]>([]);
+  const [timeRangeType, setTimeRangeType] = useState<TimeRangeType>('30days');
+  const [dateRange, setDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs]>([
+    dayjs().subtract(30, 'days'),
+    dayjs()
+  ]);
 
   useEffect(() => {
-    loadAllData();
-  }, []);
+    fetchData();
+  }, [dateRange]);
 
-  // Chart configs
-  const revenueConfig = {
-    data: revenueData,
-    xField: 'month',
-    yField: 'revenue',
-    point: { size: 5, shape: 'diamond' },
-    line: { style: { stroke: '#1890ff', lineWidth: 2 } },
-    tooltip: {
-      formatter: (datum: RevenueDataItem) => ({
-        name: 'Doanh thu',
-        value: new Intl.NumberFormat('vi-VN', {
-          style: 'currency',
-          currency: 'VND'
-        }).format(datum.revenue)
-      }),
+  const handleTimeRangeChange = (value: TimeRangeType) => {
+    setTimeRangeType(value);
+    
+    if (value === '7days') {
+      setDateRange([dayjs().subtract(7, 'days'), dayjs()]);
+    } else if (value === '30days') {
+      setDateRange([dayjs().subtract(30, 'days'), dayjs()]);
+    } else if (value === '90days') {
+      setDateRange([dayjs().subtract(90, 'days'), dayjs()]);
+    }
+  };
+
+  const getTimestamp = (gd: GiaoDich): number | null => {
+    const timeField = gd.ThoiGianHoanThanh || gd.ThoiGianTao;
+    if (!timeField) return null;
+
+    if (typeof timeField === 'number') return timeField;
+
+    if ('seconds' in timeField && typeof timeField.seconds === 'number') {
+      return timeField.seconds * 1000;
+    }
+
+    if (typeof timeField === 'object' && 'toMillis' in timeField && typeof timeField.toMillis === 'function') {
+      return timeField.toMillis();
+    }
+
+    return null;
+  };
+
+  const isCompleted = (status?: string): boolean => {
+    return status === 'Hoàn thành';
+  };
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      // Lấy tổng số người chơi
+      const taiKhoanSnapshot = await getDocs(collection(db, 'TaiKhoan'));
+      setTongNguoiChoi(taiKhoanSnapshot.size);
+
+      // Lấy tất cả giao dịch
+      const giaoDichSnapshot = await getDocs(collection(db, 'LichSuGiaoDich'));
+      const allGiaoDich: GiaoDich[] = [];
+      
+      giaoDichSnapshot.forEach((doc) => {
+        const data = doc.data();
+        allGiaoDich.push(data as GiaoDich);
+      });
+
+      // Filter giao dịch theo điều kiện
+      const startTimestamp = dateRange[0].valueOf();
+      const endTimestamp = dateRange[1].endOf('day').valueOf();
+
+      const filteredGiaoDich = allGiaoDich.filter((gd) => {
+        const timestamp = getTimestamp(gd);
+        if (!timestamp || !isCompleted(gd.TrangThai)) return false;
+        return timestamp >= startTimestamp && timestamp <= endTimestamp;
+      });
+
+      // Tính tổng doanh thu và số giao dịch
+      const tongTien = filteredGiaoDich.reduce((sum, gd) => sum + (Number(gd.SoTien) || 0), 0);
+      
+      setTongDoanhThu(tongTien);
+      setTongGiaoDich(filteredGiaoDich.length);
+
+      // Nhóm doanh thu theo ngày
+      const doanhThuMap = new Map<string, { soTien: number; soGiaoDich: number }>();
+
+      filteredGiaoDich.forEach((gd) => {
+        const timestamp = getTimestamp(gd);
+        if (!timestamp) return;
+
+        const ngay = dayjs(timestamp).format('YYYY-MM-DD');
+        const current = doanhThuMap.get(ngay) || { soTien: 0, soGiaoDich: 0 };
+        const soTien = Number(gd.SoTien) || 0;
+        
+        doanhThuMap.set(ngay, {
+          soTien: current.soTien + soTien,
+          soGiaoDich: current.soGiaoDich + 1
+        });
+      });
+
+      // Chuyển đổi sang array và sắp xếp
+      const doanhThuArray: DoanhThuTheoNgay[] = Array.from(doanhThuMap.entries())
+        .map(([ngay, data]) => ({
+          ngay,
+          soTien: data.soTien,
+          soGiaoDich: data.soGiaoDich
+        }))
+        .sort((a, b) => a.ngay.localeCompare(b.ngay));
+
+      setDoanhThuTheoNgay(doanhThuArray);
+      
+    } catch (error) {
+      console.error('Lỗi khi tải dữ liệu:', error);
+      message.error('Có lỗi xảy ra khi tải dữ liệu. Vui lòng kiểm tra console.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const columns = [
+    {
+      title: 'Ngày',
+      dataIndex: 'ngay',
+      key: 'ngay',
+      width: '25%',
+      render: (text: string) => (
+        <Space size="small">
+          <CalendarOutlined style={{ color: '#1890ff', fontSize: '13px' }} />
+          <span style={{ fontSize: '13px' }}>{dayjs(text).format('DD/MM/YYYY')}</span>
+        </Space>
+      ),
+      sorter: (a: DoanhThuTheoNgay, b: DoanhThuTheoNgay) => 
+        a.ngay.localeCompare(b.ngay),
+      defaultSortOrder: 'descend' as const,
+    },
+    {
+      title: 'Số giao dịch',
+      dataIndex: 'soGiaoDich',
+      key: 'soGiaoDich',
+      width: '25%',
+      align: 'center' as const,
+      render: (text: number) => (
+        <span style={{ 
+          backgroundColor: '#e6f7ff', 
+          padding: '2px 10px', 
+          borderRadius: '3px',
+          fontSize: '13px',
+          color: '#1890ff'
+        }}>
+          {text}
+        </span>
+      ),
+      sorter: (a: DoanhThuTheoNgay, b: DoanhThuTheoNgay) => 
+        a.soGiaoDich - b.soGiaoDich,
+    },
+    {
+      title: 'Doanh thu',
+      dataIndex: 'soTien',
+      key: 'soTien',
+      width: '25%',
+      align: 'right' as const,
+      render: (text: number) => (
+        <span style={{ 
+          fontSize: '13px',
+          color: '#52c41a'
+        }}>
+          {text.toLocaleString('vi-VN')} đ
+        </span>
+      ),
+      sorter: (a: DoanhThuTheoNgay, b: DoanhThuTheoNgay) => 
+        a.soTien - b.soTien,
+    },
+    {
+      title: 'TB/GD',
+      key: 'trungBinh',
+      width: '25%',
+      align: 'right' as const,
+      render: (_: any, record: DoanhThuTheoNgay) => (
+        <span style={{ 
+          fontSize: '13px',
+          color: '#8c8c8c'
+        }}>
+          {(record.soTien / record.soGiaoDich).toLocaleString('vi-VN', { maximumFractionDigits: 0 })} đ
+        </span>
+      ),
+      sorter: (a: DoanhThuTheoNgay, b: DoanhThuTheoNgay) => 
+        (a.soTien / a.soGiaoDich) - (b.soTien / b.soGiaoDich),
+    },
+  ];
+
+  // Tính số ngày để hiển thị label phù hợp
+  const totalDays = doanhThuTheoNgay.length;
+  const labelInterval = totalDays > 30 ? Math.floor(totalDays / 15) : 
+                        totalDays > 15 ? Math.floor(totalDays / 10) : 0;
+
+  const chartConfig = {
+    data: doanhThuTheoNgay,
+    xField: 'ngay',
+    yField: 'soTien',
+    columnStyle: {
+      radius: [6, 6, 0, 0],
+    },
+    columnWidthRatio: 0.6,
+    color: '#1890ff',
+    label: false, // Tắt label trên cột
+    xAxis: {
+      label: {
+        autoRotate: false,
+        formatter: (text: string, item: any, index: number) => {
+          // Chỉ hiển thị một số ngày nhất định
+          if (labelInterval === 0 || index % labelInterval === 0 || index === totalDays - 1) {
+            return dayjs(text).format('DD/MM');
+          }
+          return '';
+        },
+        style: {
+          fontSize: 11,
+        },
+      },
     },
     yAxis: {
       label: {
-        formatter: (v: number) => `${(v / 1000000).toFixed(1)}M`,
-      },
-    },
-    smooth: true,
-  };
-
-  const playersConfig = {
-    data: playersData,
-    xField: 'time',
-    yField: 'players',
-    point: { size: 4, shape: 'circle' },
-    line: { style: { stroke: '#52c41a', lineWidth: 2 } },
-    area: {
-      style: {
-        fill: 'l(270) 0:#ffffff 0.5:#7ec2f3 1:#1890ff',
-        fillOpacity: 0.3,
+        formatter: (text: string) => {
+          const value = Number(text);
+          if (value >= 1000000) {
+            return `${(value / 1000000).toFixed(1)}M`;
+          }
+          return `${(value / 1000).toFixed(0)}K`;
+        },
+        style: {
+          fontSize: 11,
+        },
       },
     },
     tooltip: {
-      formatter: (datum: PlayersDataItem) => ({
-        name: 'Số người chơi',
-        value: `${datum.players} người`
-      }),
+      formatter: (datum: DoanhThuTheoNgay) => {
+        return {
+          name: 'Doanh thu',
+          value: `${datum.soTien.toLocaleString('vi-VN')} đ (${datum.soGiaoDich} GD)`,
+        };
+      },
     },
-    smooth: true,
+    meta: {
+      ngay: { alias: 'Ngày' },
+      soTien: { alias: 'Doanh thu' },
+    },
   };
 
-  // Table columns
-  const playerColumns = [
-    {
-      title: 'Hạng',
-      dataIndex: 'rank',
-      key: 'rank',
-      width: 60,
-      render: (rank: number) => <Tag color={rank <= 3 ? 'gold' : 'blue'}>{rank}</Tag>
-    },
-    {
-      title: 'Người chơi',
-      key: 'player',
-      render: (record: TopPlayer) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Avatar src={record.avatar} size="small" />
-          <span>{record.username}</span>
-        </div>
-      )
-    },
-    {
-      title: 'Level',
-      dataIndex: 'level',
-      key: 'level',
-      render: (level: string) => (
-        <Tag color={level === 'Diamond' ? 'purple' : level === 'Platinum' ? 'blue' : 'orange'}>
-          {level}
-        </Tag>
-      )
-    },
-    {
-      title: 'Tỷ lệ thắng',
-      dataIndex: 'winRate',
-      key: 'winRate',
-      render: (rate: number) => (
-        <Progress 
-          percent={rate} 
-          size="small" 
-          format={(percent) => `${percent}%`}
-        />
-      )
-    },
-    {
-      title: 'Tổng thắng',
-      dataIndex: 'totalWin',
-      key: 'totalWin',
-      render: (amount: number) => (
-        <span style={{ color: '#52c41a', fontWeight: 'bold' }}>
-          {new Intl.NumberFormat('vi-VN').format(amount)} VNĐ
-        </span>
-      )
-    }
-  ];
-
-  const transactionColumns = [
-    {
-      title: 'Người chơi',
-      dataIndex: 'username',
-      key: 'username',
-    },
-    {
-      title: 'Loại',
-      dataIndex: 'type',
-      key: 'type',
-      render: (type: string) => (
-        <Tag color={type === 'deposit' ? 'green' : 'orange'}>
-          {type === 'deposit' ? 'Nạp tiền' : 'Rút tiền'}
-        </Tag>
-      )
-    },
-    {
-      title: 'Số tiền',
-      dataIndex: 'amount',
-      key: 'amount',
-      render: (amount: number) => (
-        <span style={{ fontWeight: 'bold' }}>
-          {new Intl.NumberFormat('vi-VN').format(amount)} VNĐ
-        </span>
-      )
-    },
-    {
-      title: 'Trạng thái',
-      dataIndex: 'status',
-      key: 'status',
-      render: (status: string) => {
-        const colors = {
-          completed: 'success',
-          pending: 'processing',
-          failed: 'error'
-        };
-        const texts = {
-          completed: 'Hoàn thành',
-          pending: 'Đang xử lý',
-          failed: 'Thất bại'
-        };
-        return <Tag color={colors[status as keyof typeof colors]}>{texts[status as keyof typeof texts]}</Tag>;
-      }
-    },
-    {
-      title: 'Thời gian',
-      dataIndex: 'datetime',
-      key: 'datetime',
-      render: (datetime: string) => new Date(datetime).toLocaleString('vi-VN')
-    }
-  ];
-
-  if (loading) {
-    return <div style={{ padding: 24, textAlign: 'center' }}>Đang tải dữ liệu...</div>;
-  }
+  // Tính toán trung bình
+  const trungBinhDoanhThu = doanhThuTheoNgay.length > 0 
+    ? tongDoanhThu / doanhThuTheoNgay.length 
+    : 0;
+  
+  const trungBinhGiaoDich = doanhThuTheoNgay.length > 0 
+    ? tongGiaoDich / doanhThuTheoNgay.length 
+    : 0;
 
   return (
-    <div>
-      <h1 style={{ marginBottom: 16 }}>Báo cáo Tiến lên miền nam</h1>
-      
-      {/* Thống kê tổng quan */}
-      <Row gutter={16}>
-        <Col span={6}>
-          <StatisticCard 
-            statistic={{ 
-              title: 'Tổng người chơi', 
-              value: dashboardStats?.totalPlayers || 0,
-              suffix: 'người'
-            }} 
-          />
-        </Col>
-        <Col span={6}>
-          <StatisticCard 
-            statistic={{ 
-              title: 'Đang online', 
-              value: dashboardStats?.onlinePlayers || 0,
-              suffix: 'người'
-            }} 
-          />
-        </Col>
-        <Col span={6}>
-          <StatisticCard 
-            statistic={{ 
-              title: 'Doanh thu tháng', 
-              value: dashboardStats?.monthlyRevenue || 0,
-              suffix: 'VNĐ'
-            }} 
-          />
-        </Col>
-        <Col span={6}>
-          <StatisticCard 
-            statistic={{ 
-              title: 'Phòng hoạt động', 
-              value: dashboardStats?.activeRooms || 0,
-              suffix: `/${dashboardStats?.totalRooms || 0}`
-            }} 
-          />
-        </Col>
-      </Row>
-
-      {/* Biểu đồ doanh thu */}
-      <ProCard title="Biểu đồ doanh thu theo tháng" headerBordered style={{ marginTop: 24 }}>
-        <div style={{ height: 300 }}>
-          <Line {...revenueConfig} />
+    <div style={{ padding: '24px', background: '#f0f2f5', minHeight: '100vh' }}>
+      <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        {/* Header */}
+        <div style={{ 
+          background: '#fff', 
+          padding: '24px', 
+          borderRadius: '8px',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+        }}>
+          <h2 style={{ margin: 0, marginBottom: '8px' }}>Báo cáo thống kê</h2>
+          <p style={{ margin: 0, color: '#8c8c8c' }}>
+            Từ {dateRange[0].format('DD/MM/YYYY')} đến {dateRange[1].format('DD/MM/YYYY')}
+          </p>
         </div>
-      </ProCard>
 
-      {/* Biểu đồ người chơi */}
-      <ProCard title="Người chơi trong ngày" headerBordered style={{ marginTop: 24 }}>
-        <div style={{ height: 300 }}>
-          <Line {...playersConfig} />
-        </div>
-      </ProCard>
+        {/* Statistics Cards */}
+        <Row gutter={[16, 16]}>
+          <Col xs={24} sm={12} lg={6}>
+            <Card 
+              bordered={false}
+              style={{ 
+                borderRadius: '8px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+              }}
+            >
+              <Statistic
+                title={<span style={{ fontSize: '14px', color: '#8c8c8c' }}>Tổng số người chơi</span>}
+                value={tongNguoiChoi}
+                prefix={<UserOutlined style={{ color: '#1890ff' }} />}
+                loading={loading}
+                valueStyle={{ color: '#262626', fontWeight: 600 }}
+              />
+            </Card>
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <Card 
+              bordered={false}
+              style={{ 
+                borderRadius: '8px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+              }}
+            >
+              <Statistic
+                title={<span style={{ fontSize: '14px', color: '#8c8c8c' }}>Tổng doanh thu</span>}
+                value={tongDoanhThu}
+                prefix={<DollarOutlined style={{ color: '#52c41a' }} />}
+                suffix="đ"
+                loading={loading}
+                valueStyle={{ color: '#52c41a', fontWeight: 600 }}
+              />
+            </Card>
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <Card 
+              bordered={false}
+              style={{ 
+                borderRadius: '8px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+              }}
+            >
+              <Statistic
+                title={<span style={{ fontSize: '14px', color: '#8c8c8c' }}>Tổng giao dịch</span>}
+                value={tongGiaoDich}
+                prefix={<TransactionOutlined style={{ color: '#fa8c16' }} />}
+                loading={loading}
+                valueStyle={{ color: '#262626', fontWeight: 600 }}
+              />
+            </Card>
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <Card 
+              bordered={false}
+              style={{ 
+                borderRadius: '8px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+              }}
+            >
+              <Statistic
+                title={<span style={{ fontSize: '14px', color: '#8c8c8c' }}>TB doanh thu/ngày</span>}
+                value={trungBinhDoanhThu}
+                suffix="đ"
+                precision={0}
+                loading={loading}
+                valueStyle={{ color: '#722ed1', fontWeight: 600 }}
+              />
+            </Card>
+          </Col>
+        </Row>
 
-      {/* Top Players và Giao dịch */}
-      <Row gutter={16} style={{ marginTop: 24 }}>
-        <Col span={12}>
-          <ProCard title="Top người chơi" headerBordered>
-            <Table
-              dataSource={topPlayers}
-              columns={playerColumns}
-              pagination={false}
-              size="small"
-              rowKey="userId"
-            />
-          </ProCard>
-        </Col>
-        <Col span={12}>
-          <ProCard title="Giao dịch gần đây" headerBordered>
-            <Table
-              dataSource={transactions.slice(0, 5)}
-              columns={transactionColumns}
-              pagination={false}
-              size="small"
-              rowKey="id"
-            />
-          </ProCard>
-        </Col>
-      </Row>
+        {/* Bộ lọc thời gian */}
+        <Card 
+          bordered={false}
+          style={{ 
+            borderRadius: '8px',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+          }}
+        >
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+              <div>
+                <h3 style={{ margin: 0, marginBottom: '8px' }}>Chọn khoảng thời gian</h3>
+                <Segmented
+                  options={[
+                    { label: '7 ngày', value: '7days' },
+                    { label: '30 ngày', value: '30days' },
+                    { label: '90 ngày', value: '90days' },
+                    { label: 'Tùy chỉnh', value: 'custom' },
+                  ]}
+                  value={timeRangeType}
+                  onChange={handleTimeRangeChange}
+                />
+              </div>
+              
+              {timeRangeType === 'custom' && (
+                <Space>
+                  <RangePicker
+                    value={dateRange}
+                    onChange={(dates) => {
+                      if (dates && dates[0] && dates[1]) {
+                        setDateRange([dates[0], dates[1]]);
+                      }
+                    }}
+                    format="DD/MM/YYYY"
+                    placeholder={['Từ ngày', 'Đến ngày']}
+                  />
+                  <Button 
+                    type="primary" 
+                    icon={<ReloadOutlined />}
+                    onClick={fetchData}
+                  >
+                    Áp dụng
+                  </Button>
+                </Space>
+              )}
+            </div>
+          </Space>
+        </Card>
+
+        {/* Biểu đồ */}
+        <Card 
+          title={
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>Biểu đồ doanh thu theo ngày</span>
+              <span style={{ fontSize: '14px', fontWeight: 'normal', color: '#8c8c8c' }}>
+                Trung bình: {trungBinhGiaoDich.toFixed(1)} GD/ngày
+              </span>
+            </div>
+          }
+          loading={loading}
+          bordered={false}
+          style={{ 
+            borderRadius: '8px',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+          }}
+        >
+          {doanhThuTheoNgay.length > 0 ? (
+            <div style={{ height: '350px' }}>
+              <Column {...chartConfig} height={350} />
+            </div>
+          ) : (
+            <div style={{ 
+              textAlign: 'center', 
+              padding: '60px 20px', 
+              color: '#bfbfbf',
+              background: '#fafafa',
+              borderRadius: '8px'
+            }}>
+              <CalendarOutlined style={{ fontSize: '48px', marginBottom: '16px' }} />
+              <p style={{ fontSize: '16px', margin: 0 }}>Không có dữ liệu trong khoảng thời gian đã chọn</p>
+            </div>
+          )}
+        </Card>
+
+        {/* Bảng chi tiết */}
+        <Card 
+          title="Chi tiết doanh thu theo ngày" 
+          loading={loading}
+          bordered={false}
+          style={{ 
+            borderRadius: '8px',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+          }}
+        >
+          <Table
+            columns={columns}
+            dataSource={doanhThuTheoNgay}
+            rowKey="ngay"
+            locale={{
+              emptyText: 'Không có dữ liệu'
+            }}
+            pagination={{
+              pageSize: 10,
+              showSizeChanger: true,
+              showTotal: (total) => `Tổng ${total} ngày`,
+              pageSizeOptions: ['10', '20', '50'],
+            }}
+            summary={(pageData) => {
+              let tongTien = 0;
+              let tongGD = 0;
+              
+              pageData.forEach(({ soTien, soGiaoDich }) => {
+                tongTien += soTien;
+                tongGD += soGiaoDich;
+              });
+
+              const trungBinhPage = tongGD > 0 ? tongTien / tongGD : 0;
+
+              return pageData.length > 0 ? (
+                <Table.Summary fixed>
+                  <Table.Summary.Row style={{ background: '#fafafa' }}>
+                    <Table.Summary.Cell index={0}>
+                      <strong style={{ fontSize: '13px' }}>Tổng cộng</strong>
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={1} align="center">
+                      <strong style={{ 
+                        fontSize: '13px',
+                        color: '#1890ff',
+                        backgroundColor: '#e6f7ff',
+                        padding: '2px 10px',
+                        borderRadius: '3px',
+                        display: 'inline-block'
+                      }}>
+                        {tongGD}
+                      </strong>
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={2} align="right">
+                      <strong style={{ fontSize: '13px', color: '#52c41a' }}>
+                        {tongTien.toLocaleString('vi-VN')} đ
+                      </strong>
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={3} align="right">
+                      <strong style={{ fontSize: '13px', color: '#8c8c8c' }}>
+                        {trungBinhPage.toLocaleString('vi-VN', { maximumFractionDigits: 0 })} đ
+                      </strong>
+                    </Table.Summary.Cell>
+                  </Table.Summary.Row>
+                </Table.Summary>
+              ) : null;
+            }}
+          />
+        </Card>
+      </Space>
     </div>
   );
 };
 
-export default ReportsDashboard;
+export default StatisticsPage;
