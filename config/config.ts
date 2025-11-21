@@ -83,7 +83,7 @@ export default defineConfig({
    * @name Plugin layout
    * @doc https://umijs.org/docs/max/layout-menu
    */
-  title: 'Ant Design Pro',
+  title: 'Tiến Lên Miền Nam',
   layout: {
     locale: true,
     ...defaultSettings,

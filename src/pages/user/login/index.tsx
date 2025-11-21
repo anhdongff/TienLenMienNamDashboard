@@ -114,7 +114,7 @@ const Login: React.FC = () => {
             currentUser: { 
               access: role,
               name: tenTK,
-              avatar: 'https://voz.vn/attachments/1635658564033-png.842764/',
+              avatar: 'https://gw.alipayobjects.com/zos/antfincdn/XAosXuNZyF/BiazfanxmamNRoxxVxka.png',
               userid: user.uid,
               currentAuthority: role.toLowerCase(),
             },
@@ -183,7 +183,7 @@ useEffect(() => {
       <div style={{ flex: '1', padding: '32px 0' }}>
         <LoginForm
           contentStyle={{ minWidth: 280, maxWidth: '75vw' }}
-          logo={<img alt="logo" src="/logo.svg" />}
+          logo={<img alt="logo" src="/public/image.svg" />}
           title="Tiến lên miền miền Nam"
           subTitle={intl.formatMessage({ id: 'pages.layouts.userLayout.title' })}
           initialValues={{ autoLogin: true }}

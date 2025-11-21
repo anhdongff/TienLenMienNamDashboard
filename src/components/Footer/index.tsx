@@ -14,7 +14,7 @@ const Footer: React.FC = () => {
       copyright="Được cung cấp bởi nhà phát triển Tiến Lên Miền Nam"
       links={[
         {
-          key: 'Ant Design Pro',
+          key: 'Tiến Lên Miền Nam',
           title: 'Website nhóm phát triển Tiến Lên Miền Nam',
           href: 'https://github.com/Tuanngoc21/tienLenmn',
           blankTarget: true,
