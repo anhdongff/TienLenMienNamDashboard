@@ -221,6 +221,7 @@ const UpdateEventModal: React.FC<Props> = ({
             <Select.Option value="SoTienNap">SoTienNap</Select.Option>
             <Select.Option value="ThoiGianChoi">ThoiGianChoi</Select.Option>
             <Select.Option value="NhanMienPhi">NhanMienPhi</Select.Option>
+            <Select.Option value="QuangCao">QuangCao</Select.Option>
           </Select>
         </Form.Item>
       ),
