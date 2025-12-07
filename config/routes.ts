@@ -57,12 +57,7 @@ export default [
         icon: 'FundOutlined',
         component: './Reports/MonthlyRevenue',
       },
-      {
-        path: '/reports/transactions',
-        name: 'Số giao dịch trong ngày',
-        icon: 'LineChartOutlined',
-        component: './Reports/DailyActiveUsers',
-      },
+      
     ],
   },
   
