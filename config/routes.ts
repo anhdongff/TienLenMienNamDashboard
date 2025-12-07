@@ -57,7 +57,7 @@ export default [
         icon: 'FundOutlined',
         component: './Reports/MonthlyRevenue',
       },
-      
+
     ],
   },
   

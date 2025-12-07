@@ -15,9 +15,9 @@ const Settings: ProLayoutProps & {
   fixedHeader: false,
   fixSiderbar: true,
   colorWeak: false,
-  title: 'Ant Design Pro',
+  title: 'Tiến Lên Miền Nam',
   pwa: true,
-  logo: 'https://gw.alipayobjects.com/zos/rmsportal/KDpgvguMpGfqaHPjicRK.svg',
+  logo: '/image.svg',
   iconfontUrl: '',
   token: {
     // Xem khai báo ts, demo xem tài liệu, sửa đổi kiểu qua token
