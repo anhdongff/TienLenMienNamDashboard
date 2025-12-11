@@ -58,6 +58,13 @@ export default [
         component: './Reports/MonthlyRevenue',
       },
 
+      // {
+      //   path: '/reports/transactions',
+      //   name: 'Số giao dịch trong ngày',F
+      //   icon: 'LineChartOutlined',
+      //   component: './Reports/DailyActiveUsers',
+      // },
+
     ],
   },
   
@@ -119,7 +126,7 @@ export default [
   // quan li tai chinh
   {
     path: '/finance',
-    name: 'Quản lý tài chính',
+    name: 'Giao dịch',
     icon: 'DollarOutlined',
     component: './Finance',
   },

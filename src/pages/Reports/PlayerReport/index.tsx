@@ -262,7 +262,7 @@ const UserReportPage: React.FC = () => {
       ellipsis: true,
     },
     {
-      title: 'Số tiền',
+      title: 'Số xu',
       dataIndex: 'Tien',
       key: 'Tien',
       search: false,
