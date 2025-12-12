@@ -13,7 +13,7 @@ export default function access(
     // chỉ user
     canUser: currentUser?.access === 'User' || currentUser?.access === 'Admin', // User hoặc Admin
 
-    // // ai đăng nhập cũng được
-    // canLogin: !!currentUser,
+    // ai đăng nhập cũng được
+    canLogin: !!currentUser,
   };
 }

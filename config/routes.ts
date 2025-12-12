@@ -30,6 +30,7 @@ export default [
     path: '/welcome',
     name: 'welcome',
     icon: 'smile',
+    access: 'canUser',
     component: './Welcome',
   },
   //Tong quan bao cao
@@ -64,11 +65,9 @@ export default [
       //   icon: 'LineChartOutlined',
       //   component: './Reports/DailyActiveUsers',
       // },
-
     ],
   },
-  
-  
+
   {
     path: '/',
     redirect: '/welcome',

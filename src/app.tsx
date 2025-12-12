@@ -39,9 +39,8 @@ export async function getInitialState(): Promise<{
       });
       return msg.data;
     } catch (_error) {
-      history.push(loginPath);
+      return undefined;
     }
-    return undefined;
   };
   // Nếu không phải trang đăng nhập, thực hiện
   const { location } = history;
@@ -51,6 +50,10 @@ export async function getInitialState(): Promise<{
     )
   ) {
     const currentUser = await fetchUserInfo();
+    // Nếu chưa đăng nhập, redirect đến login
+    if (!currentUser) {
+      history.push(loginPath);
+    }
     return {
       fetchUserInfo,
       currentUser,
