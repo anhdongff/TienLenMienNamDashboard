@@ -22,6 +22,7 @@ import '@ant-design/v5-patch-for-react-19';
 const isDev = process.env.NODE_ENV === 'development';
 const isDevOrTest = isDev || process.env.CI;
 const loginPath = '/user/login';
+const whiteList = [loginPath, '/user/register', '/user/register-result'];
 
 /**
  * @see https://umijs.org/docs/api/runtime-config#getinitialstate
@@ -44,15 +45,11 @@ export async function getInitialState(): Promise<{
   };
   // Nếu không phải trang đăng nhập, thực hiện
   const { location } = history;
-  if (
-    ![loginPath, '/user/register', '/user/register-result'].includes(
-      location.pathname,
-    )
-  ) {
+  if (!whiteList.includes(location.pathname)) {
     const currentUser = await fetchUserInfo();
-    // Nếu chưa đăng nhập, redirect đến login
+    // Nếu chưa đăng nhập, redirect đến login ngay lập tức
     if (!currentUser) {
-      history.push(loginPath);
+      history.replace(loginPath);
     }
     return {
       fetchUserInfo,
@@ -90,8 +87,11 @@ export const layout: RunTimeLayoutConfig = ({
     onPageChange: () => {
       const { location } = history;
       // Nếu chưa đăng nhập, chuyển hướng đến login
-      if (!initialState?.currentUser && location.pathname !== loginPath) {
-        history.push(loginPath);
+      if (
+        !initialState?.currentUser &&
+        !whiteList.includes(location.pathname)
+      ) {
+        history.replace(loginPath);
       }
     },
     bgLayoutImgList: [
