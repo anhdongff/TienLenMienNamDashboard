@@ -183,9 +183,9 @@ useEffect(() => {
       <div style={{ flex: '1', padding: '32px 0' }}>
         <LoginForm
           contentStyle={{ minWidth: 280, maxWidth: '75vw' }}
-          logo={<img alt="logo" src="/public/image.svg" />}
+          logo={<img alt="logo" src="/image.svg" />}
           title="Tiến lên miền miền Nam"
-          subTitle={intl.formatMessage({ id: 'pages.layouts.userLayout.title' })}
+          subTitle={<FormattedMessage id="pages.layouts.userLayout.title" defaultMessage="Quản lý và điều hành hệ thống tiến lên miền Nam" />}
           initialValues={{ autoLogin: true }}
           actions={[
             <FormattedMessage key="loginWith" id="pages.login.loginWith" defaultMessage="Các phương thức đăng nhập khác" />,
