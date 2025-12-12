@@ -1,712 +1,544 @@
 import React, { useState, useEffect } from 'react';
-import { Card, Row, Col, Statistic, DatePicker, Space, Select, Table, Spin } from 'antd';
-import { DollarOutlined, RiseOutlined, FallOutlined, LineChartOutlined, EyeOutlined } from '@ant-design/icons';
-import { collection, getDocs, query, where, orderBy, Timestamp } from 'firebase/firestore';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { Card, Row, Col, Statistic, Table, DatePicker, Space, message, Button, Segmented } from 'antd';
+import { UserOutlined, DollarOutlined, TransactionOutlined, CalendarOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Column } from '@ant-design/plots';
+import { collection, getDocs, Timestamp } from 'firebase/firestore';
 import { db } from '../../../config/firebaseConfig';
-import dayjs, { Dayjs } from 'dayjs';
-import 'dayjs/locale/vi';
+import dayjs from 'dayjs';
 
-dayjs.locale('vi');
+const { RangePicker } = DatePicker;
 
-interface LichSuGiaoDich {
-  MaGiaoDich: string;
-  PhuongThuc: string;
-  SoTien: number;
-  ThoiGianHoanThanh: number;
-  ThoiGianTao: number;
-  TrangThai: string;
-  UserId: string;
+interface TaiKhoan {
+  Email: string;
+  IdGame: string;
+  TenDangNhap: string;
+  Tien: number;
+  TrangThai: boolean;
+  ThongSoNguoiChoi: {
+    SoTienDaKiem: number;
+    TongSoTran: number;
+    SoTranThang: number;
+  };
+}
+
+interface GiaoDich {
+  MaGiaoDichZaloPay?: number;
+  PhuongThuc?: string;
+  SoTien?: number;
+  ThoiGianHoanThanh?: number | Timestamp;
+  ThoiGianTao?: number | Timestamp;
+  TrangThai?: string;
+  UserId?: string;
 }
 
 interface DoanhThuTheoNgay {
   ngay: string;
-  doanhThu: number;
+  soTien: number;
   soGiaoDich: number;
 }
 
-interface DoanhThuTheoThang {
-  thang: string;
-  doanhThu: number;
-}
+type TimeRangeType = '7days' | '30days' | '90days' | 'custom';
 
-interface QuangCaoTheoNgay {
-  ngay: string;
-  soLuong: number;
-}
-
-const RevenueReportPage: React.FC = () => {
+const StatisticsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
-  const [selectedMonth, setSelectedMonth] = useState<Dayjs>(dayjs());
+  const [tongNguoiChoi, setTongNguoiChoi] = useState(0);
   const [tongDoanhThu, setTongDoanhThu] = useState(0);
-  const [doanhThuThangTruoc, setDoanhThuThangTruoc] = useState(0);
-  const [tiLeThayDoi, setTiLeThayDoi] = useState(0);
+  const [tongGiaoDich, setTongGiaoDich] = useState(0);
   const [doanhThuTheoNgay, setDoanhThuTheoNgay] = useState<DoanhThuTheoNgay[]>([]);
-  const [doanhThuTheoThang, setDoanhThuTheoThang] = useState<DoanhThuTheoThang[]>([]);
-  const [compareMode, setCompareMode] = useState<'day' | 'month'>('day');
-  
-  // State cho quảng cáo
-  const [tongQuangCao, setTongQuangCao] = useState(0);
-  const [quangCaoTheoNgay, setQuangCaoTheoNgay] = useState<QuangCaoTheoNgay[]>([]);
-  const [loadingAds, setLoadingAds] = useState(true);
+  const [timeRangeType, setTimeRangeType] = useState<TimeRangeType>('30days');
+  const [dateRange, setDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs]>([
+    dayjs().subtract(30, 'days'),
+    dayjs()
+  ]);
 
   useEffect(() => {
-    // Chạy song song cả 2 queries với Promise.all
-    Promise.all([fetchRevenueData(), fetchAdsData()]).catch((error) => {
-      console.error('Lỗi khi tải dữ liệu:', error);
-    });
-  }, [selectedMonth]);
+    fetchData();
+  }, [dateRange]);
 
-  const fetchAdsData = async () => {
-    setLoadingAds(true);
-    try {
-      const soNgayTrongThang = selectedMonth.daysInMonth();
-      
-      // Tạo document ID đầu và cuối của tháng (YYYYMM01 đến YYYYMM31)
-      const startId = selectedMonth.startOf('month').format('YYYYMMDD');
-      const endId = selectedMonth.endOf('month').format('YYYYMMDD');
-      
-      // Query Range: Lấy tất cả documents có ID từ startId đến endId
-      // Firestore không hỗ trợ query range theo document ID trực tiếp,
-      // nên ta query toàn bộ collection và filter theo ID range
-      const adsRef = collection(db, 'NhatKySoLuongQuangCaoHienThi');
-      const querySnapshot = await getDocs(adsRef);
-      
-      const adsMap = new Map<string, number>();
-      let tongSoLuong = 0;
-      
-      // Filter và map dữ liệu theo document ID range
-      querySnapshot.forEach((docSnap) => {
-        const docId = docSnap.id;
-        
-        // Chỉ lấy documents có ID trong range (YYYYMM01 đến YYYYMM31)
-        if (docId >= startId && docId <= endId) {
-          const data = docSnap.data();
-          const soLuong = data.SoLuong || 0;
-          
-          // Parse ID: YYYYMMDD -> format ngày DD/MM
-          const year = docId.substring(0, 4);
-          const month = docId.substring(4, 6);
-          const day = docId.substring(6, 8);
-          const ngayKey = `${parseInt(day)}/${parseInt(month)}`;
-          
-          const currentSoLuong = adsMap.get(ngayKey) || 0;
-          adsMap.set(ngayKey, currentSoLuong + soLuong);
-          tongSoLuong += soLuong;
-        }
-      });
-      
-      // Chuyển Map thành Array, lọc bỏ ngày có giá trị = 0, và sort theo ngày
-      const quangCaoNgay: QuangCaoTheoNgay[] = Array.from(adsMap.entries())
-        .map(([ngay, soLuong]) => ({
-          ngay,
-          soLuong
-        }))
-        .filter((item) => item.soLuong > 0) // Lọc bỏ ngày có giá trị = 0
-        .sort((a, b) => {
-          // Sort theo ngày: parse DD/MM để so sánh
-          const [dayA] = a.ngay.split('/').map(Number);
-          const [dayB] = b.ngay.split('/').map(Number);
-          return dayA - dayB;
-        });
-
-      setQuangCaoTheoNgay(quangCaoNgay);
-      setTongQuangCao(tongSoLuong);
-    } catch (error) {
-      console.error('Lỗi khi tải dữ liệu quảng cáo:', error);
-    } finally {
-      setLoadingAds(false);
+  const handleTimeRangeChange = (value: TimeRangeType) => {
+    setTimeRangeType(value);
+    
+    if (value === '7days') {
+      setDateRange([dayjs().subtract(7, 'days'), dayjs()]);
+    } else if (value === '30days') {
+      setDateRange([dayjs().subtract(30, 'days'), dayjs()]);
+    } else if (value === '90days') {
+      setDateRange([dayjs().subtract(90, 'days'), dayjs()]);
     }
   };
 
-  const fetchRevenueData = async () => {
+  const getTimestamp = (gd: GiaoDich): number | null => {
+    const timeField = gd.ThoiGianHoanThanh || gd.ThoiGianTao;
+    if (!timeField) return null;
+
+    if (typeof timeField === 'number') return timeField;
+
+    if ('seconds' in timeField && typeof timeField.seconds === 'number') {
+      return timeField.seconds * 1000;
+    }
+
+    if (typeof timeField === 'object' && 'toMillis' in timeField && typeof timeField.toMillis === 'function') {
+      return timeField.toMillis();
+    }
+
+    return null;
+  };
+
+  const isCompleted = (status?: string): boolean => {
+    return status === 'Hoàn thành';
+  };
+
+  const fetchData = async () => {
     setLoading(true);
     try {
-      // Query LichSuGiaoDich trong khoảng thời gian startOfMonth đến endOfMonth
-      const startOfMonth = selectedMonth.startOf('month').toDate();
-      const endOfMonth = selectedMonth.endOf('month').toDate();
+      // Lấy tổng số người chơi
+      const taiKhoanSnapshot = await getDocs(collection(db, 'TaiKhoan'));
+      setTongNguoiChoi(taiKhoanSnapshot.size);
+
+      // Lấy tất cả giao dịch
+      const giaoDichSnapshot = await getDocs(collection(db, 'LichSuGiaoDich'));
+      const allGiaoDich: GiaoDich[] = [];
       
-      const lichSuGiaoDichRef = collection(db, 'LichSuGiaoDich');
-      
-      // Query với điều kiện thời gian và trạng thái
-      // Lưu ý: Cần có composite index cho query này nếu chưa có
-      const q = query(
-        lichSuGiaoDichRef,
-        where('ThoiGianHoanThanh', '>=', Timestamp.fromDate(startOfMonth)),
-        where('ThoiGianHoanThanh', '<=', Timestamp.fromDate(endOfMonth)),
-        where('TrangThai', '==', 'Hoàn thành'),
-        orderBy('ThoiGianHoanThanh', 'asc')
-      );
-      
-      const querySnapshot = await getDocs(q);
-      const giaoDichList: LichSuGiaoDich[] = [];
-      
-      querySnapshot.forEach((doc) => {
-        const data = doc.data() as LichSuGiaoDich;
-        giaoDichList.push(data);
+      giaoDichSnapshot.forEach((doc) => {
+        const data = doc.data();
+        allGiaoDich.push(data as GiaoDich);
       });
 
-      // Tính doanh thu tháng hiện tại
-      const doanhThuThangNay = giaoDichList.reduce((sum, gd) => sum + gd.SoTien, 0);
-      setTongDoanhThu(doanhThuThangNay);
+      // Filter giao dịch theo điều kiện
+      const startTimestamp = dateRange[0].valueOf();
+      const endTimestamp = dateRange[1].endOf('day').valueOf();
 
-      // Tính doanh thu tháng trước - Query riêng cho tháng trước
-      const prevMonth = selectedMonth.subtract(1, 'month');
-      const startOfPrevMonth = prevMonth.startOf('month').toDate();
-      const endOfPrevMonth = prevMonth.endOf('month').toDate();
+      const filteredGiaoDich = allGiaoDich.filter((gd) => {
+        const timestamp = getTimestamp(gd);
+        if (!timestamp || !isCompleted(gd.TrangThai)) return false;
+        return timestamp >= startTimestamp && timestamp <= endTimestamp;
+      });
+
+      // Tính tổng doanh thu và số giao dịch
+      const tongTien = filteredGiaoDich.reduce((sum, gd) => sum + (Number(gd.SoTien) || 0), 0);
       
-      const qPrevMonth = query(
-        lichSuGiaoDichRef,
-        where('ThoiGianHoanThanh', '>=', Timestamp.fromDate(startOfPrevMonth)),
-        where('ThoiGianHoanThanh', '<=', Timestamp.fromDate(endOfPrevMonth)),
-        where('TrangThai', '==', 'Hoàn thành')
-      );
-      
-      const prevMonthSnapshot = await getDocs(qPrevMonth);
-      const doanhThuThangTrc = prevMonthSnapshot.docs.reduce((sum, doc) => {
-        const data = doc.data() as LichSuGiaoDich;
-        return sum + data.SoTien;
-      }, 0);
+      setTongDoanhThu(tongTien);
+      setTongGiaoDich(filteredGiaoDich.length);
 
-      setDoanhThuThangTruoc(doanhThuThangTrc);
+      // Nhóm doanh thu theo ngày
+      const doanhThuMap = new Map<string, { soTien: number; soGiaoDich: number }>();
 
-      // Tính tỷ lệ thay đổi
-      const tiLe = doanhThuThangTrc > 0 
-        ? ((doanhThuThangNay - doanhThuThangTrc) / doanhThuThangTrc) * 100 
-        : doanhThuThangNay > 0 ? 100 : 0;
-      setTiLeThayDoi(tiLe);
+      filteredGiaoDich.forEach((gd) => {
+        const timestamp = getTimestamp(gd);
+        if (!timestamp) return;
 
-      // Map/group dữ liệu theo ngày sử dụng JavaScript
-      const revenueMap = new Map<string, { doanhThu: number; soGiaoDich: number }>();
-      
-      giaoDichList.forEach((gd) => {
-        const thoiGian = gd.ThoiGianHoanThanh || gd.ThoiGianTao;
-        const date = dayjs(thoiGian);
-        const ngayKey = `${date.date()}/${date.month() + 1}`;
+        const ngay = dayjs(timestamp).format('YYYY-MM-DD');
+        const current = doanhThuMap.get(ngay) || { soTien: 0, soGiaoDich: 0 };
+        const soTien = Number(gd.SoTien) || 0;
         
-        const current = revenueMap.get(ngayKey) || { doanhThu: 0, soGiaoDich: 0 };
-        revenueMap.set(ngayKey, {
-          doanhThu: current.doanhThu + gd.SoTien,
+        doanhThuMap.set(ngay, {
+          soTien: current.soTien + soTien,
           soGiaoDich: current.soGiaoDich + 1
         });
       });
 
-      // Chuyển Map thành Array, lọc bỏ ngày có giá trị = 0, và sort theo ngày
-      const doanhThuNgay: DoanhThuTheoNgay[] = Array.from(revenueMap.entries())
+      // Chuyển đổi sang array và sắp xếp
+      const doanhThuArray: DoanhThuTheoNgay[] = Array.from(doanhThuMap.entries())
         .map(([ngay, data]) => ({
           ngay,
-          doanhThu: data.doanhThu,
+          soTien: data.soTien,
           soGiaoDich: data.soGiaoDich
         }))
-        .filter((item) => item.doanhThu > 0) // Lọc bỏ ngày có giá trị = 0
-        .sort((a, b) => {
-          // Sort theo ngày: parse DD/MM để so sánh
-          const [dayA] = a.ngay.split('/').map(Number);
-          const [dayB] = b.ngay.split('/').map(Number);
-          return dayA - dayB;
-        });
+        .sort((a, b) => a.ngay.localeCompare(b.ngay));
 
-      setDoanhThuTheoNgay(doanhThuNgay);
-
-      // Tính doanh thu 6 tháng gần nhất để so sánh
-      const doanhThuThang: DoanhThuTheoThang[] = [];
-      for (let i = 5; i >= 0; i--) {
-        const thang = selectedMonth.subtract(i, 'month');
-        const startOfM = thang.startOf('month').toDate();
-        const endOfM = thang.endOf('month').toDate();
-        
-        // Query từng tháng (có thể tối ưu hơn bằng cách query 1 lần và filter)
-        const qMonth = query(
-          lichSuGiaoDichRef,
-          where('ThoiGianHoanThanh', '>=', Timestamp.fromDate(startOfM)),
-          where('ThoiGianHoanThanh', '<=', Timestamp.fromDate(endOfM)),
-          where('TrangThai', '==', 'Hoàn thành')
-        );
-        
-        const monthSnapshot = await getDocs(qMonth);
-        const doanhThu = monthSnapshot.docs.reduce((sum, doc) => {
-          const data = doc.data() as LichSuGiaoDich;
-          return sum + data.SoTien;
-        }, 0);
-
-        doanhThuThang.push({
-          thang: `Tháng ${thang.month() + 1}/${thang.year()}`,
-          doanhThu: doanhThu
-        });
-      }
-
-      setDoanhThuTheoThang(doanhThuThang);
+      setDoanhThuTheoNgay(doanhThuArray);
       
     } catch (error) {
-      console.error('Lỗi khi tải dữ liệu doanh thu:', error);
-      // Fallback: Nếu query với ThoiGianHoanThanh thất bại, thử query với ThoiGianTao
-      try {
-        const lichSuGiaoDichSnapshot = await getDocs(collection(db, 'LichSuGiaoDich'));
-        const giaoDichList: LichSuGiaoDich[] = [];
-        
-        lichSuGiaoDichSnapshot.forEach((doc) => {
-          const data = doc.data() as LichSuGiaoDich;
-          if (data.TrangThai === 'Hoàn thành') {
-            giaoDichList.push(data);
-          }
-        });
-
-        const startOfMonth = selectedMonth.startOf('month').valueOf();
-        const endOfMonth = selectedMonth.endOf('month').valueOf();
-        
-        const doanhThuThangNay = giaoDichList
-          .filter(gd => {
-            const thoiGian = gd.ThoiGianHoanThanh || gd.ThoiGianTao;
-            return thoiGian >= startOfMonth && thoiGian <= endOfMonth;
-          })
-          .reduce((sum, gd) => sum + gd.SoTien, 0);
-
-        setTongDoanhThu(doanhThuThangNay);
-        
-        // Tính doanh thu theo ngày
-        const revenueMap = new Map<string, { doanhThu: number; soGiaoDich: number }>();
-        
-        giaoDichList.forEach((gd) => {
-          const thoiGian = gd.ThoiGianHoanThanh || gd.ThoiGianTao;
-          const date = dayjs(thoiGian);
-          const ngayKey = `${date.date()}/${date.month() + 1}`;
-          
-          if (thoiGian >= startOfMonth && thoiGian <= endOfMonth) {
-            const current = revenueMap.get(ngayKey) || { doanhThu: 0, soGiaoDich: 0 };
-            revenueMap.set(ngayKey, {
-              doanhThu: current.doanhThu + gd.SoTien,
-              soGiaoDich: current.soGiaoDich + 1
-            });
-          }
-        });
-
-        const doanhThuNgay: DoanhThuTheoNgay[] = Array.from(revenueMap.entries())
-          .map(([ngay, data]) => ({
-            ngay,
-            doanhThu: data.doanhThu,
-            soGiaoDich: data.soGiaoDich
-          }))
-          .filter((item) => item.doanhThu > 0)
-          .sort((a, b) => {
-            const [dayA] = a.ngay.split('/').map(Number);
-            const [dayB] = b.ngay.split('/').map(Number);
-            return dayA - dayB;
-          });
-
-        setDoanhThuTheoNgay(doanhThuNgay);
-      } catch (fallbackError) {
-        console.error('Lỗi fallback khi tải dữ liệu doanh thu:', fallbackError);
-      }
+      console.error('Lỗi khi tải dữ liệu:', error);
+      message.error('Có lỗi xảy ra khi tải dữ liệu. Vui lòng kiểm tra console.');
     } finally {
       setLoading(false);
     }
   };
 
-  const formatCurrency = (value: number) => {
-    return value.toLocaleString('vi-VN') + ' VND';
-  };
-
-  const formatNumber = (value: number) => {
-    return value.toLocaleString('vi-VN');
-  };
-
-  // Hàm format số thành dạng rút gọn (1.2M, 500K, etc.)
-  const formatCompactNumber = (num: number): string => {
-    if (num >= 1000000) {
-      return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
-    }
-    if (num >= 1000) {
-      return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
-    }
-    return num.toString();
-  };
-
-  // Component Column Chart chung cho cả 2 biểu đồ sử dụng recharts
-  const ColumnChart: React.FC<{
-    data: Array<{ ngay: string; value: number }>;
-    title: string;
-    color: string;
-    loading: boolean;
-  }> = ({ data, title, color, loading }) => {
-    if (loading) {
-      return (
-        <Card title={title} bordered={false}>
-          <Spin spinning={true} style={{ height: 400, display: 'flex', alignItems: 'center', justifyContent: 'center' }} />
-        </Card>
-      );
-    }
-
-    if (data.length === 0) {
-      return (
-        <Card title={title} bordered={false}>
-          <div style={{ height: 400, display: 'flex', justifyContent: 'center', alignItems: 'center', color: '#999' }}>
-            Không có dữ liệu để hiển thị
-          </div>
-        </Card>
-      );
-    }
-
-    // Chuẩn bị dữ liệu cho Bar chart
-    const chartData = data.map((item) => ({
-      ngay: item.ngay, // DD/MM format cho trục X
-      value: item.value
-    }));
-
-    // Tạo gradient color dựa trên màu được truyền vào
-    const gradientId = `gradient-${color.replace('#', '')}`;
-    const colorWithOpacity = `${color}dd`;
-
-    // Custom label component để hiển thị trên đầu cột
-    const CustomLabel = ({ x, y, value }: any) => {
-      return (
-        <text
-          x={x}
-          y={y}
-          fill="#374151"
-          fontSize={12}
-          fontWeight={600}
-          textAnchor="middle"
-          dy={-8}
-        >
-          {formatCompactNumber(value)}
-        </text>
-      );
-    };
-
-    // Custom tooltip
-    const CustomTooltip = ({ active, payload }: any) => {
-      if (active && payload && payload.length) {
-        return (
-          <div
-            style={{
-              backgroundColor: 'white',
-              border: '1px solid #ccc',
-              borderRadius: '4px',
-              padding: '8px 12px',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-            }}
-          >
-            <p style={{ margin: 0, color: '#666', fontSize: '12px' }}>
-              <strong>{payload[0].payload.ngay}</strong>
-            </p>
-            <p style={{ margin: '4px 0 0 0', color: color, fontSize: '14px', fontWeight: 600 }}>
-              {formatCompactNumber(payload[0].value)}
-            </p>
-          </div>
-        );
-      }
-      return null;
-    };
-
-    return (
-      <Card title={title} bordered={false}>
-        <div style={{ overflowX: 'auto', overflowY: 'hidden' }}>
-          <div style={{ minWidth: Math.max(600, data.length * 50), height: 400 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={chartData}
-                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-              >
-                <defs>
-                  <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={color} stopOpacity={1} />
-                    <stop offset="100%" stopColor={colorWithOpacity} stopOpacity={1} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                <XAxis
-                  dataKey="ngay"
-                  tick={{ fill: '#6b7280', fontSize: 11 }}
-                  axisLine={{ stroke: '#e5e7eb' }}
-                />
-                <YAxis
-                  tick={{ fill: '#6b7280', fontSize: 11 }}
-                  axisLine={{ stroke: '#e5e7eb' }}
-                  tickFormatter={(value) => formatCompactNumber(value)}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                <Bar
-                  dataKey="value"
-                  radius={[8, 8, 0, 0]}
-                  label={<CustomLabel />}
-                >
-                  {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={`url(#${gradientId})`} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </Card>
-    );
-  };
-
-  const onMonthChange = (date: Dayjs | null) => {
-    if (date) {
-      setSelectedMonth(date);
-    }
-  };
-
-  const revenueColumns = [
+  const columns = [
     {
       title: 'Ngày',
       dataIndex: 'ngay',
       key: 'ngay',
-      width: 100,
+      width: '25%',
+      render: (text: string) => (
+        <Space size="small">
+          <CalendarOutlined style={{ color: '#1890ff', fontSize: '13px' }} />
+          <span style={{ fontSize: '13px' }}>{dayjs(text).format('DD/MM/YYYY')}</span>
+        </Space>
+      ),
+      sorter: (a: DoanhThuTheoNgay, b: DoanhThuTheoNgay) => 
+        a.ngay.localeCompare(b.ngay),
+      defaultSortOrder: 'descend' as const,
     },
     {
       title: 'Số giao dịch',
       dataIndex: 'soGiaoDich',
       key: 'soGiaoDich',
-      align: 'right' as const,
-      width: 150,
-      sorter: (a: DoanhThuTheoNgay, b: DoanhThuTheoNgay) => a.soGiaoDich - b.soGiaoDich,
+      width: '25%',
+      align: 'center' as const,
+      render: (text: number) => (
+        <span style={{ 
+          backgroundColor: '#e6f7ff', 
+          padding: '2px 10px', 
+          borderRadius: '3px',
+          fontSize: '13px',
+          color: '#1890ff'
+        }}>
+          {text}
+        </span>
+      ),
+      sorter: (a: DoanhThuTheoNgay, b: DoanhThuTheoNgay) => 
+        a.soGiaoDich - b.soGiaoDich,
     },
     {
       title: 'Doanh thu',
-      dataIndex: 'doanhThu',
-      key: 'doanhThu',
+      dataIndex: 'soTien',
+      key: 'soTien',
+      width: '25%',
       align: 'right' as const,
-      render: (value: number) => (
-        <span style={{ color: '#52c41a', fontWeight: 500 }}>
-          {formatCurrency(value)}
+      render: (text: number) => (
+        <span style={{ 
+          fontSize: '13px',
+          color: '#52c41a'
+        }}>
+          {text.toLocaleString('vi-VN')} đ
         </span>
       ),
-      sorter: (a: DoanhThuTheoNgay, b: DoanhThuTheoNgay) => a.doanhThu - b.doanhThu,
+      sorter: (a: DoanhThuTheoNgay, b: DoanhThuTheoNgay) => 
+        a.soTien - b.soTien,
+    },
+    {
+      title: 'TB/GD',
+      key: 'trungBinh',
+      width: '25%',
+      align: 'right' as const,
+      render: (_: any, record: DoanhThuTheoNgay) => (
+        <span style={{ 
+          fontSize: '13px',
+          color: '#8c8c8c'
+        }}>
+          {(record.soTien / record.soGiaoDich).toLocaleString('vi-VN', { maximumFractionDigits: 0 })} đ
+        </span>
+      ),
+      sorter: (a: DoanhThuTheoNgay, b: DoanhThuTheoNgay) => 
+        (a.soTien / a.soGiaoDich) - (b.soTien / b.soGiaoDich),
     },
   ];
 
-  const adsColumns = [
-    {
-      title: 'Ngày',
-      dataIndex: 'ngay',
-      key: 'ngay',
-      width: 100,
+  // Tính số ngày để hiển thị label phù hợp
+  const totalDays = doanhThuTheoNgay.length;
+  const labelInterval = totalDays > 30 ? Math.floor(totalDays / 15) : 
+                        totalDays > 15 ? Math.floor(totalDays / 10) : 0;
+
+  const chartConfig = {
+    data: doanhThuTheoNgay,
+    xField: 'ngay',
+    yField: 'soTien',
+    columnStyle: {
+      radius: [6, 6, 0, 0],
     },
-    {
-      title: 'Số lượng quảng cáo',
-      dataIndex: 'soLuong',
-      key: 'soLuong',
-      align: 'right' as const,
-      render: (value: number) => (
-        <span style={{ color: '#1890ff', fontWeight: 500 }}>
-          {formatNumber(value)}
-        </span>
-      ),
-      sorter: (a: QuangCaoTheoNgay, b: QuangCaoTheoNgay) => a.soLuong - b.soLuong,
+    columnWidthRatio: 0.6,
+    color: '#1890ff',
+    label: false, // Tắt label trên cột
+    xAxis: {
+      label: {
+        autoRotate: false,
+        formatter: (text: string, item: any, index: number) => {
+          // Chỉ hiển thị một số ngày nhất định
+          if (labelInterval === 0 || index % labelInterval === 0 || index === totalDays - 1) {
+            return dayjs(text).format('DD/MM');
+          }
+          return '';
+        },
+        style: {
+          fontSize: 11,
+        },
+      },
     },
-  ];
+    yAxis: {
+      label: {
+        formatter: (text: string) => {
+          const value = Number(text);
+          if (value >= 1000000) {
+            return `${(value / 1000000).toFixed(1)}M`;
+          }
+          return `${(value / 1000).toFixed(0)}K`;
+        },
+        style: {
+          fontSize: 11,
+        },
+      },
+    },
+    tooltip: {
+      formatter: (datum: DoanhThuTheoNgay) => {
+        return {
+          name: 'Doanh thu',
+          value: `${datum.soTien.toLocaleString('vi-VN')} đ (${datum.soGiaoDich} GD)`,
+        };
+      },
+    },
+    meta: {
+      ngay: { alias: 'Ngày' },
+      soTien: { alias: 'Doanh thu' },
+    },
+  };
+
+  // Tính toán trung bình
+  const trungBinhDoanhThu = doanhThuTheoNgay.length > 0 
+    ? tongDoanhThu / doanhThuTheoNgay.length 
+    : 0;
+  
+  const trungBinhGiaoDich = doanhThuTheoNgay.length > 0 
+    ? tongGiaoDich / doanhThuTheoNgay.length 
+    : 0;
 
   return (
     <div style={{ padding: '24px', background: '#f0f2f5', minHeight: '100vh' }}>
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
-        {/* Bộ lọc */}
-        <Card>
-          <Row gutter={16} align="middle">
-            <Col>
-              <Space>
-                <span style={{ fontWeight: 500 }}>Chọn tháng:</span>
-                <DatePicker
-                  picker="month"
-                  value={selectedMonth}
-                  onChange={onMonthChange}
-                  format="MM/YYYY"
-                  placeholder="Chọn tháng"
-                  style={{ width: 200 }}
-                />
-              </Space>
-            </Col>
-            <Col>
-              <Space>
-                <span style={{ fontWeight: 500 }}>Chế độ xem:</span>
-                <Select
-                  value={compareMode}
-                  onChange={(value: 'day' | 'month') => setCompareMode(value)}
-                  style={{ width: 220 }}
-                >
-                  <Select.Option value="day">Theo ngày trong tháng</Select.Option>
-                  <Select.Option value="month">So sánh 6 tháng</Select.Option>
-                </Select>
-              </Space>
-            </Col>
-          </Row>
-        </Card>
+        {/* Header */}
+        <div style={{ 
+          background: '#fff', 
+          padding: '24px', 
+          borderRadius: '8px',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+        }}>
+          <h2 style={{ margin: 0, marginBottom: '8px' }}>Báo cáo thống kê</h2>
+          <p style={{ margin: 0, color: '#8c8c8c' }}>
+            Từ {dateRange[0].format('DD/MM/YYYY')} đến {dateRange[1].format('DD/MM/YYYY')}
+          </p>
+        </div>
 
-        {/* Thống kê tổng quan */}
-        <Row gutter={16}>
+        {/* Statistics Cards */}
+        <Row gutter={[16, 16]}>
           <Col xs={24} sm={12} lg={6}>
-            <Card bordered={false}>
+            <Card 
+              bordered={false}
+              style={{ 
+                borderRadius: '8px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+              }}
+            >
               <Statistic
-                title={`Tổng doanh thu tháng ${selectedMonth.month() + 1}/${selectedMonth.year()}`}
+                title={<span style={{ fontSize: '14px', color: '#8c8c8c' }}>Tổng số người chơi</span>}
+                value={tongNguoiChoi}
+                prefix={<UserOutlined style={{ color: '#1890ff' }} />}
+                loading={loading}
+                valueStyle={{ color: '#262626', fontWeight: 600 }}
+              />
+            </Card>
+          </Col>
+          <Col xs={24} sm={12} lg={6}>
+            <Card 
+              bordered={false}
+              style={{ 
+                borderRadius: '8px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+              }}
+            >
+              <Statistic
+                title={<span style={{ fontSize: '14px', color: '#8c8c8c' }}>Tổng doanh thu</span>}
                 value={tongDoanhThu}
-                prefix={<DollarOutlined />}
+                prefix={<DollarOutlined style={{ color: '#52c41a' }} />}
+                suffix="đ"
                 loading={loading}
-                formatter={(value) => formatCurrency(Number(value))}
-                valueStyle={{ color: '#3f8600', fontSize: '24px' }}
+                valueStyle={{ color: '#52c41a', fontWeight: 600 }}
               />
             </Card>
           </Col>
           <Col xs={24} sm={12} lg={6}>
-            <Card bordered={false}>
+            <Card 
+              bordered={false}
+              style={{ 
+                borderRadius: '8px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+              }}
+            >
               <Statistic
-                title="Doanh thu tháng trước"
-                value={doanhThuThangTruoc}
-                prefix={<LineChartOutlined />}
+                title={<span style={{ fontSize: '14px', color: '#8c8c8c' }}>Tổng giao dịch</span>}
+                value={tongGiaoDich}
+                prefix={<TransactionOutlined style={{ color: '#fa8c16' }} />}
                 loading={loading}
-                formatter={(value) => formatCurrency(Number(value))}
-                valueStyle={{ fontSize: '24px' }}
+                valueStyle={{ color: '#262626', fontWeight: 600 }}
               />
             </Card>
           </Col>
           <Col xs={24} sm={12} lg={6}>
-            <Card bordered={false}>
+            <Card 
+              bordered={false}
+              style={{ 
+                borderRadius: '8px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+              }}
+            >
               <Statistic
-                title="So với tháng trước"
-                value={Math.abs(tiLeThayDoi).toFixed(2)}
-                prefix={tiLeThayDoi >= 0 ? <RiseOutlined /> : <FallOutlined />}
-                suffix="%"
+                title={<span style={{ fontSize: '14px', color: '#8c8c8c' }}>TB doanh thu/ngày</span>}
+                value={trungBinhDoanhThu}
+                suffix="đ"
+                precision={0}
                 loading={loading}
-                valueStyle={{ 
-                  color: tiLeThayDoi >= 0 ? '#3f8600' : '#cf1322',
-                  fontSize: '24px'
-                }}
-              />
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} lg={6}>
-            <Card bordered={false}>
-              <Statistic
-                title={`Tổng quảng cáo tháng ${selectedMonth.month() + 1}/${selectedMonth.year()}`}
-                value={tongQuangCao}
-                prefix={<EyeOutlined />}
-                loading={loadingAds}
-                formatter={(value) => formatNumber(Number(value))}
-                valueStyle={{ color: '#1890ff', fontSize: '24px' }}
+                valueStyle={{ color: '#722ed1', fontWeight: 600 }}
               />
             </Card>
           </Col>
         </Row>
 
-        {/* Biểu đồ doanh thu */}
-        {compareMode === 'day' ? (
-          <ColumnChart
-            data={doanhThuTheoNgay.map(item => ({ ngay: item.ngay, value: item.doanhThu }))}
-            title={`Doanh thu theo ngày - Tháng ${selectedMonth.month() + 1}/${selectedMonth.year()}`}
-            color="#52c41a"
-            loading={loading}
-          />
-        ) : (
-          <Card title="So sánh doanh thu 6 tháng gần nhất" bordered={false}>
-            <Spin spinning={loading}>
-              <div style={{ height: 400, display: 'flex', alignItems: 'flex-end', padding: '20px 50px', gap: '10px' }}>
-                {doanhThuTheoThang.map((item, index) => {
-                  const maxValue = Math.max(...doanhThuTheoThang.map(d => d.doanhThu), 1);
-                  const height = maxValue > 0 ? (item.doanhThu / maxValue) * 300 : 0;
-                  return (
-                    <div
-                      key={`bar-${index}`}
-                      style={{
-                        flex: 1,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: '8px'
-                      }}
-                    >
-                      <div style={{ 
-                        fontSize: '12px', 
-                        fontWeight: 500, 
-                        color: '#52c41a',
-                        minHeight: '20px'
-                      }}>
-                        {item.doanhThu >= 1000000 ? `${(item.doanhThu / 1000000).toFixed(1)}M` : `${(item.doanhThu / 1000).toFixed(0)}K`}
-                      </div>
-                      <div
-                        style={{
-                          width: '100%',
-                          height: `${height}px`,
-                          background: 'linear-gradient(180deg, #73d13d 0%, #52c41a 100%)',
-                          borderRadius: '8px 8px 0 0',
-                          transition: 'all 0.3s',
-                          cursor: 'pointer',
-                          boxShadow: '0 2px 8px rgba(82, 196, 26, 0.2)'
-                        }}
-                        title={`${item.thang}: ${formatCurrency(item.doanhThu)}`}
-                      />
-                      <div style={{ 
-                        fontSize: '11px', 
-                        color: '#666',
-                        textAlign: 'center',
-                        lineHeight: '1.2'
-                      }}>
-                        {item.thang}
-                      </div>
-                    </div>
-                  );
-                })}
+        {/* Bộ lọc thời gian */}
+        <Card 
+          bordered={false}
+          style={{ 
+            borderRadius: '8px',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+          }}
+        >
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+              <div>
+                <h3 style={{ margin: 0, marginBottom: '8px' }}>Chọn khoảng thời gian</h3>
+                <Segmented
+                  options={[
+                    { label: '7 ngày', value: '7days' },
+                    { label: '30 ngày', value: '30days' },
+                    { label: '90 ngày', value: '90days' },
+                    { label: 'Tùy chỉnh', value: 'custom' },
+                  ]}
+                  value={timeRangeType}
+                  onChange={handleTimeRangeChange}
+                />
               </div>
-            </Spin>
-          </Card>
-        )}
+              
+              {timeRangeType === 'custom' && (
+                <Space>
+                  <RangePicker
+                    value={dateRange}
+                    onChange={(dates) => {
+                      if (dates && dates[0] && dates[1]) {
+                        setDateRange([dates[0], dates[1]]);
+                      }
+                    }}
+                    format="DD/MM/YYYY"
+                    placeholder={['Từ ngày', 'Đến ngày']}
+                  />
+                  <Button 
+                    type="primary" 
+                    icon={<ReloadOutlined />}
+                    onClick={fetchData}
+                  >
+                    Áp dụng
+                  </Button>
+                </Space>
+              )}
+            </div>
+          </Space>
+        </Card>
 
-        {/* Biểu đồ số lượng quảng cáo */}
-        {compareMode === 'day' && (
-          <ColumnChart
-            data={quangCaoTheoNgay.map(item => ({ ngay: item.ngay, value: item.soLuong }))}
-            title={`Số lượng quảng cáo theo ngày - Tháng ${selectedMonth.month() + 1}/${selectedMonth.year()}`}
-            color="#1890ff"
-            loading={loadingAds}
+        {/* Biểu đồ */}
+        <Card 
+          title={
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>Biểu đồ doanh thu theo ngày</span>
+              <span style={{ fontSize: '14px', fontWeight: 'normal', color: '#8c8c8c' }}>
+                Trung bình: {trungBinhGiaoDich.toFixed(1)} GD/ngày
+              </span>
+            </div>
+          }
+          loading={loading}
+          bordered={false}
+          style={{ 
+            borderRadius: '8px',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+          }}
+        >
+          {doanhThuTheoNgay.length > 0 ? (
+            <div style={{ height: '350px' }}>
+              <Column {...chartConfig} height={350} />
+            </div>
+          ) : (
+            <div style={{ 
+              textAlign: 'center', 
+              padding: '60px 20px', 
+              color: '#bfbfbf',
+              background: '#fafafa',
+              borderRadius: '8px'
+            }}>
+              <CalendarOutlined style={{ fontSize: '48px', marginBottom: '16px' }} />
+              <p style={{ fontSize: '16px', margin: 0 }}>Không có dữ liệu trong khoảng thời gian đã chọn</p>
+            </div>
+          )}
+        </Card>
+
+        {/* Bảng chi tiết */}
+        <Card 
+          title="Chi tiết doanh thu theo ngày" 
+          loading={loading}
+          bordered={false}
+          style={{ 
+            borderRadius: '8px',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
+          }}
+        >
+          <Table
+            columns={columns}
+            dataSource={doanhThuTheoNgay}
+            rowKey="ngay"
+            locale={{
+              emptyText: 'Không có dữ liệu'
+            }}
+            pagination={{
+              pageSize: 10,
+              showSizeChanger: true,
+              showTotal: (total) => `Tổng ${total} ngày`,
+              pageSizeOptions: ['10', '20', '50'],
+            }}
+            summary={(pageData) => {
+              let tongTien = 0;
+              let tongGD = 0;
+              
+              pageData.forEach(({ soTien, soGiaoDich }) => {
+                tongTien += soTien;
+                tongGD += soGiaoDich;
+              });
+
+              const trungBinhPage = tongGD > 0 ? tongTien / tongGD : 0;
+
+              return pageData.length > 0 ? (
+                <Table.Summary fixed>
+                  <Table.Summary.Row style={{ background: '#fafafa' }}>
+                    <Table.Summary.Cell index={0}>
+                      <strong style={{ fontSize: '13px' }}>Tổng cộng</strong>
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={1} align="center">
+                      <strong style={{ 
+                        fontSize: '13px',
+                        color: '#1890ff',
+                        backgroundColor: '#e6f7ff',
+                        padding: '2px 10px',
+                        borderRadius: '3px',
+                        display: 'inline-block'
+                      }}>
+                        {tongGD}
+                      </strong>
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={2} align="right">
+                      <strong style={{ fontSize: '13px', color: '#52c41a' }}>
+                        {tongTien.toLocaleString('vi-VN')} đ
+                      </strong>
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={3} align="right">
+                      <strong style={{ fontSize: '13px', color: '#8c8c8c' }}>
+                        {trungBinhPage.toLocaleString('vi-VN', { maximumFractionDigits: 0 })} đ
+                      </strong>
+                    </Table.Summary.Cell>
+                  </Table.Summary.Row>
+                </Table.Summary>
+              ) : null;
+            }}
           />
-        )}
-
-        {/* Bảng chi tiết theo ngày */}
-        {compareMode === 'day' && (
-          <>
-            <Card title="Chi tiết doanh thu theo ngày" bordered={false}>
-              <Table
-                columns={revenueColumns}
-                dataSource={doanhThuTheoNgay}
-                loading={loading}
-                rowKey="ngay"
-                pagination={{
-                  pageSize: 10,
-                  showSizeChanger: true,
-                  showQuickJumper: true,
-                  showTotal: (total, range) =>
-                    `${range[0]}-${range[1]} của ${total} ngày`,
-                }}
-                locale={{
-                  emptyText: 'Không có dữ liệu',
-                }}
-                scroll={{ y: 400 }}
-              />
-            </Card>
-
-            <Card title="Chi tiết quảng cáo theo ngày" bordered={false}>
-              <Table
-                columns={adsColumns}
-                dataSource={quangCaoTheoNgay}
-                loading={loadingAds}
-                rowKey="ngay"
-                pagination={{
-                  pageSize: 10,
-                  showSizeChanger: true,
-                  showQuickJumper: true,
-                  showTotal: (total, range) =>
-                    `${range[0]}-${range[1]} của ${total} ngày`,
-                }}
-                locale={{
-                  emptyText: 'Không có dữ liệu',
-                }}
-                scroll={{ y: 400 }}
-              />
-            </Card>
-          </>
-        )}
+        </Card>
       </Space>
     </div>
   );
 };
 
-export default RevenueReportPage;
+export default StatisticsPage;
