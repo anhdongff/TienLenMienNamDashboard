@@ -1,8 +1,4 @@
-﻿import { access } from 'fs';
-import path from 'path';
-import component from '@/locales/vn-VN/component';
-
-/**
+﻿/**
  * @name Cấu hình tuyến đường umi
  * @description Chỉ hỗ trợ cấu hình path, component, routes, redirect, wrappers, name, icon
  * @param path  path chỉ hỗ trợ hai loại placeholder, loại đầu là tham số động :id, loại thứ hai là * wildcard, wildcard chỉ có thể xuất hiện ở cuối chuỗi tuyến đường.
@@ -44,18 +40,21 @@ export default [
         path: '/reports',
         name: 'Báo cáo chung',
         icon: 'DashboardOutlined',
+        access: 'canUser',
         component: './Reports',
       },
       {
         path: '/reports/player',
         name: 'Báo cáo người dùng',
         icon: 'UserOutlined',
+        access: 'canUser',
         component: './Reports/PlayerReport',
       },
       {
         path: '/reports/revenue',
         name: 'Doanh thu hàng tháng',
         icon: 'FundOutlined',
+        access: 'canUser',
         component: './Reports/MonthlyRevenue',
       },
 
@@ -127,6 +126,7 @@ export default [
     path: '/finance',
     name: 'Giao dịch',
     icon: 'DollarOutlined',
+    access: 'canUser',
     component: './Finance',
   },
 
